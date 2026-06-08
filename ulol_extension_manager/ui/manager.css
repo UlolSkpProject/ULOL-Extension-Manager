@@ -1,0 +1,328 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=DM+Mono:wght@400;500&display=swap');
+
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+:root {
+  --bg:           #0f1117;
+  --surface:      #181c27;
+  --surface-2:    #1f2436;
+  --border:       #2a3047;
+  --border-hover: #3a4460;
+
+  --text-primary:   #e8ecf4;
+  --text-secondary: #7b859e;
+  --text-muted:     #4a5270;
+
+  --green:      #22c55e;
+  --green-bg:   rgba(34, 197, 94, .1);
+  --amber:      #f59e0b;
+  --amber-bg:   rgba(245, 158, 11, .1);
+  --red:        #ef4444;
+  --red-bg:     rgba(239, 68, 68, .1);
+  --blue:       #3b82f6;
+  --blue-hover: #2563eb;
+
+  --radius: 8px;
+  --font-sans: 'DM Sans', sans-serif;
+  --font-mono: 'DM Mono', monospace;
+}
+
+/* ── Page: no scroll, fixed to dialog size ────── */
+html, body {
+  height: 100%;
+  overflow: hidden;
+}
+
+body {
+  font-family: var(--font-sans);
+  background: var(--bg);
+  color: var(--text-primary);
+  padding: 24px 20px;
+  /* flex column: header shrinks, table-wrap takes the rest */
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* ── Header ───────────────────────────────────── */
+.header {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.header h1 {
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.header .subtitle {
+  font-size: 12px;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+}
+
+/* ── Table wrapper ────────────────────────────── */
+/* Takes all remaining vertical space after header.
+   Clips the border-radius and hides nothing by itself —
+   only tbody scrolls inside. */
+.table-wrap {
+  flex: 1;
+  min-height: 0;          /* required: flex child won't shrink below content without this */
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ── Table ────────────────────────────────────── */
+table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--surface);
+  /* table itself doesn't scroll */
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+/* thead: fixed, never scrolls */
+thead {
+  flex-shrink: 0;
+  display: block;
+  width: 100%;
+}
+
+thead tr {
+  display: table;
+  width: 100%;
+  table-layout: fixed;
+  background: var(--surface-2);
+}
+
+th {
+  padding: 10px 14px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  color: var(--text-muted);
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+/* tbody: scrollable, expands to fill remaining space */
+tbody {
+  display: block;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+tbody tr {
+  display: table;
+  width: 100%;
+  table-layout: fixed;
+}
+
+/* scrollbar */
+tbody::-webkit-scrollbar       { width: 6px; }
+tbody::-webkit-scrollbar-track { background: transparent; }
+tbody::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+tbody::-webkit-scrollbar-thumb:hover { background: var(--border-hover); }
+
+/* column widths — must match between thead and tbody */
+th:nth-child(1), td:nth-child(1) { width: 26%; }
+th:nth-child(2), td:nth-child(2) { width: 13%; }
+th:nth-child(3), td:nth-child(3) { width: 13%; }
+th:nth-child(4), td:nth-child(4) { width: 18%; }
+th:nth-child(5), td:nth-child(5) { width: auto; }
+th:nth-child(6), td:nth-child(6) { width: 36px; padding: 0; }
+
+/* ── Main row ─────────────────────────────────── */
+tr.ext-main {
+  border-bottom: 1px solid var(--border);
+  transition: background .12s;
+}
+
+tr.ext-main:hover {
+  background: var(--surface-2);
+}
+
+tr.ext-detail:last-child > td,
+tr.ext-main:last-child > td {
+  border-bottom: none;
+}
+
+td {
+  padding: 10px 14px;
+  font-size: 13px;
+  vertical-align: middle;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+td.col-name    { font-weight: 500; color: var(--text-primary); }
+td.col-version { font-family: var(--font-mono); font-size: 12px; color: var(--text-secondary); }
+
+/* ── Status badge ─────────────────────────────── */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 500;
+  padding: 3px 9px;
+  border-radius: 20px;
+  white-space: nowrap;
+}
+
+.badge::before {
+  content: '';
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.badge.up_to_date            { background: var(--green-bg); color: var(--green); }
+.badge.up_to_date::before    { background: var(--green); }
+.badge.update_available      { background: var(--amber-bg); color: var(--amber); }
+.badge.update_available::before { background: var(--amber); }
+.badge.not_installed         { background: var(--red-bg); color: var(--red); }
+.badge.not_installed::before { background: var(--red); }
+
+/* ── Action cell ──────────────────────────────── */
+td.col-action {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+}
+
+/* ── Buttons ──────────────────────────────────── */
+button {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  padding: 5px 11px;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background .12s, opacity .12s;
+  white-space: nowrap;
+}
+
+.btn-primary       { background: var(--blue); color: #fff; }
+.btn-primary:hover { background: var(--blue-hover); }
+
+.btn-danger        { background: rgba(239,68,68,.12); color: var(--red); border: 1px solid rgba(239,68,68,.2); }
+.btn-danger:hover  { background: rgba(239,68,68,.22); }
+
+button:disabled,
+button:disabled:hover {
+  background: var(--surface-2);
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+  cursor: default;
+  opacity: .6;
+}
+
+/* ── Toggle button ────────────────────────────── */
+.btn-toggle {
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  font-size: 14px;
+  cursor: pointer;
+  transition: color .12s, transform .15s;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  padding: 10px 0;
+  border-radius: 0;
+}
+
+.btn-toggle:hover  { color: var(--text-primary); background: none; }
+.btn-toggle.open   { transform: rotate(90deg); color: var(--text-secondary); }
+
+/* ── Detail row ───────────────────────────────── */
+tr.ext-detail {
+  border-bottom: 1px solid var(--border);
+}
+
+tr.ext-detail > td {
+  padding: 0;
+  background: var(--bg);
+  white-space: normal;
+}
+
+.detail-inner {
+  overflow: hidden;
+  max-height: 0;
+  transition: max-height .2s ease, padding .2s ease;
+  padding: 0 14px;
+}
+
+.detail-inner.open {
+  max-height: 200px;
+  padding: 14px;
+}
+
+.detail-body {
+  display: flex;
+  gap: 32px;
+  align-items: flex-start;
+}
+
+.detail-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+}
+
+.detail-label {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+  color: var(--text-muted);
+}
+
+.detail-text {
+  font-size: 12px;
+  color: var(--text-secondary);
+  line-height: 1.6;
+  white-space: normal;
+}
+
+.detail-actions {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  flex-shrink: 0;
+}
+
+.btn-ghost {
+  background: var(--surface-2);
+  color: var(--text-secondary);
+  border: 1px solid var(--border);
+}
+.btn-ghost:hover {
+  color: var(--text-primary);
+  border-color: var(--border-hover);
+  background: var(--surface-2);
+}
