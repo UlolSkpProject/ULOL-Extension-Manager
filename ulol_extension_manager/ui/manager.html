@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <link rel="stylesheet" href="manager.css">
+  <link rel="stylesheet" href="modal.css">
 </head>
 <body>
   <div class="header">
@@ -46,6 +47,32 @@
     </a>
   </div>
 
+  <div id="appModal" class="modal-backdrop hidden">
+    <div class="modal">
+
+      <div class="modal-header">
+        <div id="modalIcon" class="modal-icon success">
+          ✓
+        </div>
+
+        <div id="modalTitle" class="modal-title">
+          Success
+        </div>
+      </div>
+
+      <div id="modalMessage" class="modal-body">
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn-primary" onclick="closeModal()">
+          OK
+        </button>
+      </div>
+
+    </div>
+  </div>
+
+  <script src="modal.js"></script>
   <script src="manager.js"></script>
 </body>
 </html>

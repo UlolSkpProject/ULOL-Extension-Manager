@@ -48,17 +48,31 @@ module ULOL
             push_rows
         
             if mode == 'update'
-              ::UI.messagebox(
-                "업데이트 완료\n\n#{id}\n\nSketchUp을 재시작해야 정상 반영됩니다."
+              @dialog.execute_script(
+                "showModal(
+                  '업데이트 완료',
+                  #{JSON.generate("#{id}\n\nSketchUp을 재시작해야 정상 반영됩니다.")},
+                  'warning'
+                );"
               )
             else
-              ::UI.messagebox(
-                "설치 완료\n\n#{id}"
+              @dialog.execute_script(
+                "showModal(
+                  '설치 완료',
+                  #{JSON.generate(id)},
+                  'success'
+                );"
               )
             end
           rescue StandardError => e
-            ::UI.messagebox(
-              "설치/업데이트 실패\n\n#{id}\n\n#{e.class}\n#{e.message}\n\n#{e.backtrace&.first}"
+            message = "#{id}\n\n#{e.class}\n#{e.message}"
+
+            @dialog.execute_script(
+              "showModal(
+                '설치/업데이트 실패',
+                #{JSON.generate(message)},
+                'error'
+              );"
             )
           end
         end
@@ -70,21 +84,17 @@ module ULOL
             @rows = UpdateService.build_status
             push_rows
             
-            ::UI.messagebox(
-              "삭제 완료\n\n" \
-              "#{extension_id}\n\n" \
-              "삭제된 항목:\n" \
-              "#{deleted.join("\n")}\n\n" \
-              "SketchUp을 재시작해야 완전히 반영됩니다."
+            @dialog.execute_script(
+              "showModal('삭제 완료', #{JSON.generate(
+                "#{extension_id}\n\n삭제된 항목:\n#{deleted.join("\n")}\n\nSketchUp을 재시작해야 완전히 반영됩니다."
+              )}, 'warning');"
             )
             
           rescue StandardError => e
-            ::UI.messagebox(
-              "삭제 실패\n\n" \
-              "#{extension_id}\n\n" \
-              "#{e.class}\n" \
-              "#{e.message}\n\n" \
-              "#{e.backtrace&.first}"
+            @dialog.execute_script(
+              "showModal('삭제 실패', #{JSON.generate(
+                "#{extension_id}\n\n#{e.class}\n#{e.message}\n\n#{e.backtrace&.first}"
+              )}, 'error');"
             )
           end
         end
@@ -93,7 +103,11 @@ module ULOL
           row = @rows.find { |item| item['id'] == extension_id }
 
           unless row
-            ::UI.messagebox("Release note를 찾을 수 없습니다.\n\n#{extension_id}")
+            @dialog.execute_script(
+              "showModal('Release Note', #{JSON.generate(
+                "Release note를 찾을 수 없습니다.\n\n#{extension_id}"
+              )}, 'warning');"
+            )
             next
           end
 
@@ -106,9 +120,8 @@ module ULOL
             note = note.join("\n")
           end
 
-          ::UI.messagebox(
-            "#{row['name']} Release Note\n\n" \
-            "#{note}"
+          @dialog.execute_script(
+            "showModal(#{JSON.generate("#{row['name']} Release Note")}, #{JSON.generate(note)}, 'info');"
           )
         end
 
