@@ -1,0 +1,18 @@
+name: Deploy Extension
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  deploy:
+    uses: UlolSkpProject/ULOL-Extension-Repository/.github/workflows/deploy-extension.yml@main
+    with:
+      extension_id: ulol_extension_manager
+      loader_file: ulol_extension_manager.rb
+      visibility: visible
+      distribution: active
+    secrets:
+      DEPLOY_TOKEN: ${{ secrets.DEPLOY_TOKEN }}
