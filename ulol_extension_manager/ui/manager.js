@@ -181,12 +181,26 @@ function copyDeveloperEmail() {
   alert('이메일 주소가 복사되었습니다.');
 }
 
+window.setManagerName = function(name) {
+  const element = document.getElementById('managerName');
+  if (!element) return;
+
+  element.textContent = name || '';
+};
+
 window.setManagerUpdateStatus = function(status) {
   const button = document.getElementById('managerUpdateButton');
   if (!button || !status || !status.update_available) return;
 
   button.textContent = `Update Available v${status.latest_version}`;
   button.classList.remove('hidden');
+};
+
+window.setManagerDescription = function(description) {
+  const element = document.getElementById('managerDescription');
+  if (!element) return;
+
+  element.textContent = description || '';
 };
 
 function updateManager() {

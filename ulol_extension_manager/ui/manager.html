@@ -7,10 +7,15 @@
 </head>
 <body>
   <div class="header">
-    <h1>
-      ULOL Extension Manager
-      <span class="header-version" id="managerVersion"></span>
-    </h1>
+    <div class="header-title">
+      <h1>
+        <span id="managerName"></span>
+        <span class="header-version" id="managerVersion"></span>
+      </h1>
+  
+      <div class="header-description" id="managerDescription"></div>
+    </div>
+  
     <button id="managerUpdateButton" class="manager-update hidden" onclick="updateManager()">
       Update Available
     </button>

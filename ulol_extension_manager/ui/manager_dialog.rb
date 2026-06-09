@@ -161,11 +161,15 @@ module ULOL
         return unless @dialog && @dialog.visible?
       
         rows_json = JSON.generate(@rows)
-        version_json = JSON.generate(EXTENSION_VERSION)
-        manager_status_json = JSON.generate(UpdateService.manager_update_status(EXTENSION_VERSION))
+        name_json = JSON.generate(ULOL::ExtensionManager::EXTENSION_NAME)
+        version_json = JSON.generate(ULOL::ExtensionManager::EXTENSION_VERSION)
+        description_json = JSON.generate(ULOL::ExtensionManager::EXTENSION_DESCRIPTION)
+        manager_status_json = JSON.generate(UpdateService.manager_update_status(ULOL::ExtensionManager::EXTENSION_VERSION))
       
         @dialog.execute_script("window.renderExtensions(#{rows_json});")
+        @dialog.execute_script("window.setManagerName(#{name_json});")
         @dialog.execute_script("window.setManagerVersion(#{version_json});")
+        @dialog.execute_script("window.setManagerDescription(#{description_json});")
         @dialog.execute_script("window.setManagerUpdateStatus(#{manager_status_json});")
       end
 

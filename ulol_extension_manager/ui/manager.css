@@ -51,9 +51,20 @@ body {
 /* ── Header ───────────────────────────────────── */
 .header {
   display: flex;
-  align-items: baseline;
+  align-items: flex-start;
   gap: 10px;
   flex-shrink: 0;
+}
+
+.header-title {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.header-description {
+  font-size: 11px;
+  color: var(--text-muted);
 }
 
 .header h1 {
