@@ -129,28 +129,43 @@ window.setManagerVersion = function(version) {
 function installExtension(id, distribution, mode) {
   const isUpdate = mode === 'update';
 
-  let message = '';
+  let title = isUpdate ? 'Update Extension' : 'Install Extension';
+  let message = id + (isUpdate ? ' 업데이트를 진행할까요?' : ' 설치를 진행할까요?');
+  let type = 'info';
 
   if (distribution === 'preview') {
-    message = id + '는 Preview 상태입니다.\n\n테스트 버전일 수 있습니다.';
+    title = 'Preview Extension';
+    message = id + '는 Preview 상태입니다.\n\n테스트 버전일 수 있습니다. 계속할까요?';
+    type = 'warning';
   } else if (distribution === 'deprecated') {
-    message = id + '는 Deprecated 상태입니다.\n\n신규 사용을 권장하지 않습니다.';
-  } else {
-    message = id + (isUpdate ? ' 업데이트를 진행할까요?' : ' 설치를 진행할까요?');
+    title = 'Deprecated Extension';
+    message = id + '는 Deprecated 상태입니다.\n\n신규 사용을 권장하지 않습니다. 계속할까요?';
+    type = 'warning';
   }
 
   if (isUpdate) {
     message += '\n\n업데이트는 SketchUp 재시작 후 완전히 반영됩니다.';
   }
 
-  if (!confirm(message)) return;
-
-  sketchup.install_extension(id);
+  showConfirmModal(title, message, type, function() {
+    sketchup.install_extension(id, mode);
+  }, {
+    okText: isUpdate ? 'Update' : 'Install'
+  });
 }
 
 function uninstallExtension(id) {
-  if (!confirm(id + ' 삭제할까요?\n\nSketchUp 재시작 후 완전히 반영됩니다.')) return;
-  sketchup.uninstall_extension(id);
+  showConfirmModal(
+    'Delete Extension',
+    id + ' 삭제할까요?\n\nSketchUp 재시작 후 완전히 반영됩니다.',
+    'warning',
+    function() {
+      sketchup.uninstall_extension(id);
+    },
+    {
+      okText: 'Delete'
+    }
+  );
 }
 
 function openReleaseNote(id) {
@@ -175,8 +190,17 @@ window.setManagerUpdateStatus = function(status) {
 };
 
 function updateManager() {
-  if (!confirm('ULOL Extension Manager를 업데이트할까요?\n\nSketchUp 재시작 후 완전히 반영됩니다.')) return;
-  sketchup.update_manager();
+  showConfirmModal(
+    'Update Manager',
+    'ULOL Extension Manager를 업데이트할까요?\n\nSketchUp 재시작 후 완전히 반영됩니다.',
+    'warning',
+    function() {
+      sketchup.update_manager();
+    },
+    {
+      okText: 'Update'
+    }
+  );
 }
 
 /* ── Ready ───────────────────────────────────── */

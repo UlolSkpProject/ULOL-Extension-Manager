@@ -91,6 +91,11 @@ body {
 .manager-update.hidden {
   display: none;
 }
+
+.hidden {
+  display: none !important;
+}
+
 /* ── Table wrapper ────────────────────────────── */
 /* Takes all remaining vertical space after header.
    Clips the border-radius and hides nothing by itself —
