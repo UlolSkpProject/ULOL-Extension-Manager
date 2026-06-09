@@ -62,11 +62,20 @@ body {
   color: var(--text-primary);
 }
 
+.header-version {
+  margin-left: 6px;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+}
+
 .header .subtitle {
   font-size: 12px;
   color: var(--text-muted);
   font-family: var(--font-mono);
 }
+
 
 /* ── Table wrapper ────────────────────────────── */
 /* Takes all remaining vertical space after header.
@@ -109,13 +118,13 @@ thead tr {
 }
 
 th {
-  padding: 10px 14px;
+  padding: 10px 10px;
   font-size: 11px;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: .06em;
   color: var(--text-muted);
-  text-align: left;
+  text-align: center;
   border-bottom: 1px solid var(--border);
   white-space: nowrap;
 }
@@ -142,10 +151,10 @@ tbody::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; 
 tbody::-webkit-scrollbar-thumb:hover { background: var(--border-hover); }
 
 /* column widths — must match between thead and tbody */
-th:nth-child(1), td:nth-child(1) { width: 26%; }
-th:nth-child(2), td:nth-child(2) { width: 13%; }
-th:nth-child(3), td:nth-child(3) { width: 13%; }
-th:nth-child(4), td:nth-child(4) { width: 18%; }
+th:nth-child(1), td:nth-child(1) { width: 22%; }
+th:nth-child(2), td:nth-child(2) { width: 21%; }
+th:nth-child(3), td:nth-child(3) { width: 10%; }
+th:nth-child(4), td:nth-child(4) { width: 15%; }
 th:nth-child(5), td:nth-child(5) { width: auto; }
 th:nth-child(6), td:nth-child(6) { width: 36px; padding: 0; }
 
@@ -165,7 +174,7 @@ tr.ext-main:last-child > td {
 }
 
 td {
-  padding: 10px 14px;
+  padding: 10px 10px;
   font-size: 13px;
   vertical-align: middle;
   white-space: nowrap;
@@ -174,8 +183,22 @@ td {
 }
 
 td.col-name    { font-weight: 500; color: var(--text-primary); }
-td.col-version { font-family: var(--font-mono); font-size: 12px; color: var(--text-secondary); }
+td.col-current {
+  text-align: center;
+  white-space: nowrap;
 
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+td.col-version {
+  white-space: nowrap;
+
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-secondary);
+}
 /* ── Status badge ─────────────────────────────── */
 .badge {
   display: inline-flex;
@@ -196,18 +219,21 @@ td.col-version { font-family: var(--font-mono); font-size: 12px; color: var(--te
   flex-shrink: 0;
 }
 
-.badge.up_to_date            { background: var(--green-bg); color: var(--green); }
-.badge.up_to_date::before    { background: var(--green); }
-.badge.update_available      { background: var(--amber-bg); color: var(--amber); }
-.badge.update_available::before { background: var(--amber); }
-.badge.not_installed         { background: var(--red-bg); color: var(--red); }
-.badge.not_installed::before { background: var(--red); }
+.badge.active { background: var(--green-bg); color: var(--green); }
+.badge.active::before { background: var(--green); }
+.badge.preview { background: rgba(59, 130, 246, .12); color: var(--blue); }
+.badge.preview::before { background: var(--blue); }
+.badge.deprecated { background: var(--amber-bg); color: var(--amber); }
+.badge.deprecated::before { background: var(--amber); }
+.badge.disabled { background: rgba(148, 163, 184, .10); color: #94a3b8; }
+.badge.disabled::before { background: #94a3b8; }
 
 /* ── Action cell ──────────────────────────────── */
 td.col-action {
   display: flex;
   gap: 5px;
   align-items: center;
+  justify-content: center;
 }
 
 /* ── Buttons ──────────────────────────────────── */
@@ -314,6 +340,16 @@ tr.ext-detail > td {
   gap: 6px;
   align-items: flex-start;
   flex-shrink: 0;
+  margin-left: auto;
+}
+
+.current-latest {
+  color: var(--blue);
+  font-weight: 600;
+}
+
+.current-not-installed {
+  color: #fca5a5;
 }
 
 .btn-ghost {
@@ -325,4 +361,28 @@ tr.ext-detail > td {
   color: var(--text-primary);
   border-color: var(--border-hover);
   background: var(--surface-2);
+}
+
+.footer {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.footer-link {
+  color: var(--text-muted);
+  text-decoration: none;
+}
+
+.footer-link:hover {
+  color: var(--text-secondary);
+}
+
+.footer-separator {
+  color: var(--border-hover);
 }

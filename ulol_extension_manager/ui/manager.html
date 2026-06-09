@@ -6,8 +6,10 @@
 </head>
 <body>
   <div class="header">
-    <h1>ULOL Extension Manager</h1>
-    <span class="subtitle" id="headerCount"></span>
+    <h1>
+      ULOL Extension Manager
+      <span class="header-version" id="managerVersion"></span>
+    </h1>
   </div>
 
   <div class="table-wrap">
@@ -24,6 +26,24 @@
       </thead>
       <tbody id="extensionRows"></tbody>
     </table>
+  </div>
+
+  <div class="footer">
+    <a
+      href="#"
+      class="footer-link"
+      onclick="openDeveloperPage(); return false;"
+    >Developer Notes</a>
+  
+    <span class="footer-separator">•</span>
+  
+    <a
+      href="#"
+      class="footer-link"
+      onclick="copyDeveloperEmail(); return false;"
+    >
+      jeffk0408@naver.com
+    </a>
   </div>
 
   <script src="manager.js"></script>

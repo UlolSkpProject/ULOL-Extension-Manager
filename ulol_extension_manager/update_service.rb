@@ -7,7 +7,8 @@ require 'fileutils'
 
 module ULOL
   module ExtensionManager
-    class UpdateService
+    module UpdateService
+      module_function
 
       MANIFEST_URL =
         'https://ulolskpproject.github.io/ULOL-Extension-Repository/manifest.json'.freeze
@@ -16,7 +17,25 @@ module ULOL
         json_text = URI.open(MANIFEST_URL).read
         JSON.parse(json_text)
       end
-      
+
+      def manifest_extensions
+        manifest = fetch_manifest
+
+        extensions = manifest.fetch('extensions', [])
+
+        unless extensions.is_a?(Array)
+          raise 'manifest.extensions must be an Array'
+        end
+
+        extensions
+      end
+
+      def visible_extensions
+        manifest_extensions.select do |ext|
+          ext.fetch('visibility', 'visible') != 'hidden'
+        end
+      end
+
       def installed_extensions
         ::Sketchup.extensions.map do |ext|
           {
@@ -28,18 +47,21 @@ module ULOL
       end
 
       def build_status
-        manifest = fetch_manifest
-
-        manifest['extensions'].map do |remote|
+        visible_extensions.map do |remote|
           installed =
-            ::Sketchup.extensions.find { |ext| ext.name == remote['name'] }
+            ::Sketchup.extensions.find do |ext|
+              ext.name == remote['name']
+            end
 
           local_version = installed&.version
+          remote_version = remote['version']
 
           status =
             if installed.nil?
               'not_installed'
-            elsif Gem::Version.new(remote['version']) > Gem::Version.new(local_version)
+            elsif local_version.nil?
+              'update_available'
+            elsif Gem::Version.new(remote_version) > Gem::Version.new(local_version)
               'update_available'
             else
               'up_to_date'
@@ -47,21 +69,32 @@ module ULOL
 
           remote.merge(
             'local_version' => local_version,
-            'status' => status
+            'status' => status,
+            'visibility' => remote.fetch('visibility', 'visible'),
+            'distribution' => remote.fetch('distribution', 'active')
           )
         end
       end
 
-      def install_extension(extension_id)
-        manifest = fetch_manifest
-
+      def find_remote_extension(extension_id)
         remote =
-          manifest['extensions'].find { |ext| ext['id'] == extension_id }
+          manifest_extensions.find do |ext|
+            ext['id'] == extension_id
+          end
 
         raise "Extension not found: #{extension_id}" unless remote
 
+        remote
+      end
+
+      def install_extension(extension_id)
+        remote = find_remote_extension(extension_id)
+
         download_url = remote['download_url']
+        raise "download_url missing: #{extension_id}" if download_url.to_s.empty?
+
         filename = File.basename(URI.parse(download_url).path)
+        raise "Invalid download_url: #{download_url}" if filename.to_s.empty?
 
         temp_dir = File.join(Dir.tmpdir, 'ulol_extension_manager')
         FileUtils.mkdir_p(temp_dir)
@@ -84,12 +117,7 @@ module ULOL
       end
 
       def uninstall_extension(extension_id)
-        manifest = fetch_manifest
-
-        remote =
-          manifest['extensions'].find { |ext| ext['id'] == extension_id }
-
-        raise "Extension not found: #{extension_id}" unless remote
+        remote = find_remote_extension(extension_id)
 
         loader = remote['loader']
         source_dir = remote['source_dir']
@@ -116,7 +144,6 @@ module ULOL
 
         deleted
       end
-
     end
   end
 end

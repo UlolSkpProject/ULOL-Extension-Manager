@@ -40,35 +40,36 @@ module ULOL
           push_rows
         end
 
-        @dialog.add_action_callback('install_extension') do |_, extension_id|
+        @dialog.add_action_callback('install_extension') do |_ctx, id, mode|
           begin
-            service = UpdateService.new
-            result = service.install_extension(extension_id)
-
-            ::UI.messagebox(
-              "설치/업데이트 완료\n\n" \
-              "#{extension_id}\n\n" \
-              "SketchUp을 재시작해야 정상 반영됩니다.\n\n" \
-              "결과: #{result.inspect}"
-            )
-
-            @dialog.close if @dialog && @dialog.visible?
+            UpdateService.install_extension(id)
+        
+            @rows = UpdateService.build_status
+            push_rows
+        
+            if mode == 'update'
+              ::UI.messagebox(
+                "업데이트 완료\n\n#{id}\n\nSketchUp을 재시작해야 정상 반영됩니다."
+              )
+            else
+              ::UI.messagebox(
+                "설치 완료\n\n#{id}"
+              )
+            end
           rescue StandardError => e
             ::UI.messagebox(
-              "설치/업데이트 실패\n\n" \
-              "#{extension_id}\n\n" \
-              "#{e.class}\n" \
-              "#{e.message}\n\n" \
-              "#{e.backtrace&.first}"
+              "설치/업데이트 실패\n\n#{id}\n\n#{e.class}\n#{e.message}\n\n#{e.backtrace&.first}"
             )
           end
         end
 
         @dialog.add_action_callback('uninstall_extension') do |_, extension_id|
           begin
-            service = UpdateService.new
-            deleted = service.uninstall_extension(extension_id)
+            deleted = UpdateService.uninstall_extension(extension_id)
 
+            @rows = UpdateService.build_status
+            push_rows
+            
             ::UI.messagebox(
               "삭제 완료\n\n" \
               "#{extension_id}\n\n" \
@@ -76,8 +77,7 @@ module ULOL
               "#{deleted.join("\n")}\n\n" \
               "SketchUp을 재시작해야 완전히 반영됩니다."
             )
-
-            @dialog.close if @dialog && @dialog.visible?
+            
           rescue StandardError => e
             ::UI.messagebox(
               "삭제 실패\n\n" \
@@ -112,14 +112,23 @@ module ULOL
           )
         end
 
+        @dialog.add_action_callback('open_developer_page') do |_|
+          ::UI.openURL(
+            'https://u-lo-l.notion.site/358be883973b80adbad4ffbaf81895e9?v=358be883973b808e84dc000cef3054ba&pvs=143'
+          )
+        end
+
         @callbacks_registered = true
       end
 
       def push_rows
         return unless @dialog && @dialog.visible?
-
-        json = JSON.generate(@rows)
-        @dialog.execute_script("window.renderExtensions(#{json});")
+      
+        rows_json = JSON.generate(@rows)
+        version_json = JSON.generate(EXTENSION_VERSION)
+      
+        @dialog.execute_script("window.renderExtensions(#{rows_json});")
+        @dialog.execute_script("window.setManagerVersion(#{version_json});")
       end
 
       def html_path

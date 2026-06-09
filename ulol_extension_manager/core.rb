@@ -7,8 +7,7 @@ module ULOL
     class << self
 
       def show_dialog
-        service = UpdateService.new
-        rows = service.build_status
+        rows = UpdateService.build_status
 
         ManagerDialog.new(rows).show
       rescue StandardError => e
