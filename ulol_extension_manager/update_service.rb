@@ -163,6 +163,19 @@ module ULOL
 
         deleted
       end
+
+      def any_update_available?(current_manager_version)
+        manager_status = manager_update_status(current_manager_version)
+      
+        manager_has_update =
+          manager_status && manager_status['update_available']
+      
+        extension_has_update =
+          build_status.any? { |row| row['status'] == 'update_available' }
+      
+        manager_has_update || extension_has_update
+      end
+
     end
   end
 end

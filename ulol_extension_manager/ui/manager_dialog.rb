@@ -5,7 +5,7 @@ require 'json'
 module ULOL
   module ExtensionManager
     class ManagerDialog
-
+      
       WIDTH = 720
       HEIGHT = 480
 
@@ -29,6 +29,16 @@ module ULOL
         @dialog.show
 
         push_rows
+      end
+
+      def self.show_if_update_available
+        begin
+          if UpdateService.any_update_available?(ULOL::ExtensionManager::EXTENSION_VERSION)
+            show
+          end
+        rescue StandardError => e
+          puts "[ULOL Extension Manager] #{e.class}: #{e.message}"
+        end
       end
 
       private
