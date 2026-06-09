@@ -166,6 +166,19 @@ function copyDeveloperEmail() {
   alert('이메일 주소가 복사되었습니다.');
 }
 
+window.setManagerUpdateStatus = function(status) {
+  const button = document.getElementById('managerUpdateButton');
+  if (!button || !status || !status.update_available) return;
+
+  button.textContent = `Update Available v${status.latest_version}`;
+  button.classList.remove('hidden');
+};
+
+function updateManager() {
+  if (!confirm('ULOL Extension Manager를 업데이트할까요?\n\nSketchUp 재시작 후 완전히 반영됩니다.')) return;
+  sketchup.update_manager();
+}
+
 /* ── Ready ───────────────────────────────────── */
 document.addEventListener('DOMContentLoaded', function() {
   if (window.sketchup && sketchup.ready) {

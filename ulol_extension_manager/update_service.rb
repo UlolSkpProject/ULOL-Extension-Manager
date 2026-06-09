@@ -10,9 +10,28 @@ module ULOL
     module UpdateService
       module_function
 
-      MANIFEST_URL =
-        'https://ulolskpproject.github.io/ULOL-Extension-Repository/manifest.json'.freeze
+      MANAGER_EXTENSION_ID = 'ulol_extension_manager'.freeze
+      MANIFEST_URL = 'https://ulolskpproject.github.io/ULOL-Extension-Repository/manifest.json'.freeze
 
+      def manager_remote
+        manifest_extensions.find { |ext| ext['id'] == MANAGER_EXTENSION_ID }
+      end
+      
+      def manager_update_status(current_version)
+        remote = manager_remote
+        return nil unless remote
+      
+        remote_version = remote['version']
+      
+        {
+          'id' => MANAGER_EXTENSION_ID,
+          'name' => remote['name'],
+          'current_version' => current_version,
+          'latest_version' => remote_version,
+          'update_available' => Gem::Version.new(remote_version) > Gem::Version.new(current_version)
+        }
+      end
+      
       def fetch_manifest
         json_text = URI.open(MANIFEST_URL).read
         JSON.parse(json_text)
@@ -32,7 +51,7 @@ module ULOL
 
       def visible_extensions
         manifest_extensions.select do |ext|
-          ext.fetch('visibility', 'visible') != 'hidden'
+          ext['id'] != MANAGER_EXTENSION_ID && ext.fetch('visibility', 'visible') != 'hidden'
         end
       end
 

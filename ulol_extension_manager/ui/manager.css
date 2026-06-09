@@ -76,7 +76,21 @@ body {
   font-family: var(--font-mono);
 }
 
+.manager-update {
+  font-size: 11px;
+  padding: 4px 8px;
+  background: rgba(59, 130, 246, .12);
+  color: var(--blue);
+  border: 1px solid rgba(59, 130, 246, .25);
+}
 
+.manager-update:hover {
+  background: rgba(59, 130, 246, .2);
+}
+
+.manager-update.hidden {
+  display: none;
+}
 /* ── Table wrapper ────────────────────────────── */
 /* Takes all remaining vertical space after header.
    Clips the border-radius and hides nothing by itself —

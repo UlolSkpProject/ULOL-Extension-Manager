@@ -4,7 +4,7 @@ require 'extensions.rb'
 module ULOL
   module ExtensionManager
     EXTENSION_NAME = 'ULOL Extension Manager'.freeze
-    EXTENSION_VERSION = '1.1.0'.freeze
+    EXTENSION_VERSION = '1.1.1'.freeze
     EXTENSION_DESCRIPTION = "2026 AI활용 공간정보구축사업 Custom Extension 용 Manager"
     EXTENSION_CREATOR = "ULOL"
 

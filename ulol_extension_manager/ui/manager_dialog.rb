@@ -131,6 +131,29 @@ module ULOL
           )
         end
 
+        @dialog.add_action_callback('update_manager') do |_ctx|
+          begin
+            UpdateService.install_extension('ulol_extension_manager')
+        
+            @rows = UpdateService.build_status
+            push_rows
+        
+            @dialog.execute_script(
+              "showModal('업데이트 완료', #{JSON.generate(
+                "ULOL Extension Manager\n\nSketchUp을 재시작해야 정상 반영됩니다."
+              )}, 'warning');"
+            )
+        
+          rescue StandardError => e
+            message =
+              "ULOL Extension Manager\n\n#{e.class}\n#{e.message}"
+        
+            @dialog.execute_script(
+              "showModal('업데이트 실패', #{JSON.generate(message)}, 'error');"
+            )
+          end
+        end
+
         @callbacks_registered = true
       end
 
@@ -139,9 +162,11 @@ module ULOL
       
         rows_json = JSON.generate(@rows)
         version_json = JSON.generate(EXTENSION_VERSION)
+        manager_status_json = JSON.generate(UpdateService.manager_update_status(EXTENSION_VERSION))
       
         @dialog.execute_script("window.renderExtensions(#{rows_json});")
         @dialog.execute_script("window.setManagerVersion(#{version_json});")
+        @dialog.execute_script("window.setManagerUpdateStatus(#{manager_status_json});")
       end
 
       def html_path
