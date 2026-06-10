@@ -140,8 +140,8 @@ jobs:
     with:
       extension_id: your_extension_id   # ← 수정
       loader_file: your_extension.rb    # ← 수정
-      visibility: ${{ github.event.inputs.visibility }}
-      distribution: ${{ github.event.inputs.distribution }}
+  visibility: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.visibility || '' }}
+  distribution: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.distribution || '' }}
     secrets:
       DEPLOY_TOKEN: ${{ secrets.DEPLOY_TOKEN }}
 ```
