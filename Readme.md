@@ -47,18 +47,18 @@ ULOL Extension Manager는 이 문제를 해소하기 위해 설계됨.
 
 ```
 ┌─────────────────────────────────────┐
-│         각 Extension 레포           │
+│         각 Extension 레포            │
 │  .github/workflows/                 │
 │    deploy-extension.yml             │
-│  (workflow_dispatch 수동 실행)      │
+│  (workflow_dispatch 수동 실행)       │
 └────────────────┬────────────────────┘
                  │ GitHub Actions
                  ▼
 ┌─────────────────────────────────────┐
 │    ULOL-Extension-Repository        │
-│  manifest.json  ← 버전/메타 정보   │
-│  rbz/           ← 패키징된 rbz     │
-│  (GitHub Pages로 서빙)              │
+│  manifest.json  ← 버전/메타 정보      │
+│  rbz/           ← 패키징된 rbz       │
+│  (GitHub Pages로 서빙)               │
 └────────────────┬────────────────────┘
                  │ HTTPS fetch (manifest + rbz)
                  ▼
@@ -66,8 +66,8 @@ ULOL Extension Manager는 이 문제를 해소하기 위해 설계됨.
 │      ULOL Extension Manager         │
 │      (SketchUp Ruby Extension)      │
 │                                     │
-│  UpdateService  ← 버전 비교, 설치  │
-│  ManagerDialog  ← HtmlDialog UI    │
+│  UpdateService  ← 버전 비교, 설치     │
+│  ManagerDialog  ← HtmlDialog UI     │
 └─────────────────────────────────────┘
 ```
 
