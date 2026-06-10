@@ -95,9 +95,14 @@ module ULOL
         end
 
         @dialog.add_action_callback('open_developer_page') do |_|
-          ::UI.openURL(
-            'https://u-lo-l.notion.site/358be883973b80adbad4ffbaf81895e9?v=358be883973b808e84dc000cef3054ba&pvs=143'
-          )
+          url = UpdateService.manager_remote&.[]('release_note').to_s.strip
+
+          if url.empty?
+            show_modal('Developer Notes', 'Developer Notes URL을 찾을 수 없습니다.', 'warning')
+            next
+          end
+
+          ::UI.openURL(url)
         end
 
         @dialog.add_action_callback('update_manager') do |_ctx|
@@ -140,10 +145,14 @@ module ULOL
           return
         end
 
-        note = row['release_note'] || row['release_notes'] || 'Release note가 없습니다.'
-        note = note.join("\n") if note.is_a?(Array)
+        url = row['release_note'].to_s.strip
 
-        show_modal("#{row['name']} Release Note", note, 'info')
+        if url.empty?
+          show_modal('Release Note', "Release note를 찾을 수 없습니다.\n\n#{extension_id}", 'warning')
+          return
+        end
+
+        ::UI.openURL(url)
       end
 
       def update_manager
