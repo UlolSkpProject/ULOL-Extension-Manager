@@ -4,7 +4,7 @@ require 'extensions.rb'
 module ULOL
   module ExtensionManager
     EXTENSION_NAME = 'ULOL Extension Manager'.freeze
-    EXTENSION_VERSION = '2.0.1'.freeze
+    EXTENSION_VERSION = '2.0.2'.freeze
     EXTENSION_DESCRIPTION = "2026 AI활용 공간정보 구축 업무를 위한 ULOL SketchUp Extension 모음 관리자"
     EXTENSION_CREATOR = "ULOL"
 
