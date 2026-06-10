@@ -96,7 +96,7 @@ module ULOL
 
         @dialog.add_action_callback('open_developer_page') do |_|
           ::UI.openURL(
-            'https://u-lo-l.notion.site/358be883973b80adbad4ffbaf81895e9?v=358be883973b808e84dc000cef3054ba&pvs=143'
+            'https://app.notion.com/p/u-lo-l/Custom-Tool-Catalog-37bbe883973b8098bd9df12d512f9bf3'
           )
         end
 
