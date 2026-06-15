@@ -12,6 +12,14 @@ module ULOL
 
       MANAGER_EXTENSION_ID = 'ulol_extension_manager'.freeze
       MANIFEST_URL = 'https://ulolskpproject.github.io/ULOL-Extension-Repository/manifest.json'.freeze
+      DEFAULT_CATEGORY = 'Etc'.freeze
+      CATEGORY_BY_EXTENSION_ID = {
+        'indoor3d' => 'SeoulSpace',
+        'rm_helper' => 'SeoulSpace',
+        'tag_helper' => 'SeoulSpace',
+        'better_ruby_console' => 'Dev',
+        'ulol_tray' => 'Etc'
+      }.freeze
 
       def manager_remote
         manifest_extensions.find { |ext| ext['id'] == MANAGER_EXTENSION_ID }
@@ -90,9 +98,17 @@ module ULOL
             'local_version' => local_version,
             'status' => status,
             'visibility' => remote.fetch('visibility', 'visible'),
-            'distribution' => remote.fetch('distribution', 'active')
+            'distribution' => remote.fetch('distribution', 'active'),
+            'category' => extension_category(remote)
           )
         end
+      end
+
+      def extension_category(remote)
+        category = remote['category'].to_s.strip
+        return category unless category.empty?
+
+        CATEGORY_BY_EXTENSION_ID.fetch(remote['id'], DEFAULT_CATEGORY)
       end
 
       def find_remote_extension(extension_id)

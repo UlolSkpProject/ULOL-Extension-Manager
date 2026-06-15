@@ -7,6 +7,35 @@ function escapeHtml(value) {
     .replaceAll("'", '&#39;');
 }
 
+const CATEGORY_CONFIG = [
+  { name: 'SeoulSpace', defaultOpen: true },
+  { name: 'Dev', defaultOpen: false },
+  { name: 'Etc', defaultOpen: false }
+];
+
+const CATEGORY_ORDER = CATEGORY_CONFIG.reduce((acc, item, index) => {
+  acc[item.name] = index;
+  return acc;
+}, {});
+
+const EXTENSION_ORDER = {
+  tag_helper: 0,
+  rm_helper: 1,
+  indoor3d: 2,
+  better_ruby_console: 3,
+  ulol_tray: 4
+};
+
+const CATEGORY_BY_EXTENSION_ID = {
+  indoor3d: 'SeoulSpace',
+  rm_helper: 'SeoulSpace',
+  tag_helper: 'SeoulSpace',
+  better_ruby_console: 'Dev',
+  ulol_tray: 'Etc'
+};
+
+const categoryOpenState = {};
+
 function currentHtml(row) {
   if (row.status === 'not_installed') {
     return `<span class="current-not-installed">Not Installed</span>`;
@@ -16,7 +45,7 @@ function currentHtml(row) {
     return `<span class="current-latest">Latest</span>`;
   }
 
-  return escapeHtml(row.local_version || '—');
+  return escapeHtml(row.local_version || 'Unknown');
 }
 
 function distributionLabel(distribution) {
@@ -99,7 +128,109 @@ function rowHtml(row, index) {
   `;
 }
 
-/* ── Toggle ──────────────────────────────────── */
+function categoryFor(row) {
+  return row.category || CATEGORY_BY_EXTENSION_ID[row.id] || 'Etc';
+}
+
+function categoryKey(category) {
+  return String(category || 'Etc')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '') || 'etc';
+}
+
+function isCategoryOpen(category) {
+  if (Object.prototype.hasOwnProperty.call(categoryOpenState, category)) {
+    return categoryOpenState[category];
+  }
+
+  const config = CATEGORY_CONFIG.find((item) => item.name === category);
+  return config ? config.defaultOpen : false;
+}
+
+function groupedRows(rows) {
+  const groups = {};
+
+  rows.forEach((row) => {
+    const category = categoryFor(row);
+    if (!groups[category]) groups[category] = [];
+    groups[category].push(row);
+  });
+
+  return Object.keys(groups)
+    .sort((a, b) => {
+      const orderA = CATEGORY_ORDER[a] ?? 999;
+      const orderB = CATEGORY_ORDER[b] ?? 999;
+      if (orderA !== orderB) return orderA - orderB;
+      return a.localeCompare(b);
+    })
+    .map((category) => {
+      const items = groups[category].slice().sort((a, b) => {
+        const orderA = EXTENSION_ORDER[a.id] ?? 999;
+        const orderB = EXTENSION_ORDER[b.id] ?? 999;
+        if (orderA !== orderB) return orderA - orderB;
+        return String(a.name || '').localeCompare(String(b.name || ''));
+      });
+
+      return {
+        name: category,
+        key: categoryKey(category),
+        open: isCategoryOpen(category),
+        items
+      };
+    });
+}
+
+function categoryHtml(group) {
+  const safeName = escapeHtml(group.name);
+  const safeKey = escapeHtml(group.key);
+  const openClass = group.open ? ' open' : '';
+  const rowClass = group.open ? '' : ' category-collapsed';
+
+  return `
+    <tr class="category-row${openClass}" data-category="${safeKey}">
+      <td colspan="6">
+        <button
+          class="category-toggle${openClass}"
+          aria-expanded="${group.open}"
+          onclick="toggleCategory('${safeKey}')"
+        >
+          <span class="category-caret">&#8250;</span>
+          <span class="category-name">${safeName}</span>
+          <span class="category-count">${group.items.length}</span>
+        </button>
+      </td>
+    </tr>
+    ${group.items.map((row, index) => {
+      return rowHtml(row, `${safeKey}-${index}`)
+        .replaceAll('class="ext-main"', `class="ext-main category-item${rowClass}" data-category="${safeKey}"`)
+        .replaceAll('class="ext-detail"', `class="ext-detail category-item${rowClass}" data-category="${safeKey}"`);
+    }).join('')}
+  `;
+}
+
+window.toggleCategory = function(key) {
+  const header = document.querySelector(`tr.category-row[data-category="${key}"]`);
+  if (!header) return;
+
+  const category = header.querySelector('.category-name')?.textContent || 'Etc';
+  const isOpen = !header.classList.contains('open');
+  categoryOpenState[category] = isOpen;
+
+  header.classList.toggle('open', isOpen);
+
+  const button = header.querySelector('.category-toggle');
+  if (button) {
+    button.classList.toggle('open', isOpen);
+    button.setAttribute('aria-expanded', String(isOpen));
+  }
+
+  document.querySelectorAll(`tr.category-item[data-category="${key}"]`).forEach((row) => {
+    row.classList.toggle('category-collapsed', !isOpen);
+  });
+};
+
+/* -- Toggle ------------------------------------ */
 window.toggleDetail = function(detailId, toggleId) {
   const inner  = document.getElementById(detailId);
   const toggle = document.getElementById(toggleId);
@@ -111,10 +242,10 @@ window.toggleDetail = function(detailId, toggleId) {
   toggle.setAttribute('aria-expanded', String(!isOpen));
 };
 
-/* ── Render ──────────────────────────────────── */
+/* -- Render ------------------------------------ */
 window.renderExtensions = function(rows) {
   const tbody = document.getElementById('extensionRows');
-  tbody.innerHTML = rows.map((r, i) => rowHtml(r, i)).join('');
+  tbody.innerHTML = groupedRows(rows).map(categoryHtml).join('');
 
   const count = document.getElementById('headerCount');
   if (count) count.textContent = rows.length + ' extensions';
@@ -125,7 +256,7 @@ window.setManagerVersion = function(version) {
   if (elem) elem.textContent = `v${version}`;
 };
 
-/* ── SketchUp callbacks ──────────────────────── */
+/* -- SketchUp callbacks ------------------------ */
 function installExtension(id, distribution, mode) {
   const isUpdate = mode === 'update';
 
@@ -217,7 +348,7 @@ function updateManager() {
   );
 }
 
-/* ── Ready ───────────────────────────────────── */
+/* -- Ready ------------------------------------- */
 document.addEventListener('DOMContentLoaded', function() {
   if (window.sketchup && sketchup.ready) {
     sketchup.ready();
