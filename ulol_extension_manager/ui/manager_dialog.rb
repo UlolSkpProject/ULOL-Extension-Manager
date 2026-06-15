@@ -70,7 +70,7 @@ module ULOL
           resizable: true,
           width: WIDTH,
           height: HEIGHT,
-          style: ::UI::HtmlDialog::STYLE_DIALOG
+          style: ::UI::HtmlDialog::STYLE_WINDOW
         )
       end
 
