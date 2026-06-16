@@ -18,6 +18,6 @@ jobs:
       loader_file: ulol_extension_manager.rb
       visibility: visible
       distribution: active
-      release_note_url: "https://u-lo-l.notion.site/ULOL-Extension-Manager-37abe883973b8093b6fdf9763d3b1aed?pvs=143"
+      release_note_url: "https://u-lo-l.notion.site/ULOL-Extension-Manager-37abe883973b8093b6fdf9763d3b1aed"
     secrets:
       DEPLOY_TOKEN: ${{ secrets.DEPLOY_TOKEN }}
