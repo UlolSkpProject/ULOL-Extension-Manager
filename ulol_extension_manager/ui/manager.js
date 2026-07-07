@@ -347,8 +347,14 @@ function updateManager() {
 }
 
 /* -- Ready ------------------------------------- */
-document.addEventListener('DOMContentLoaded', function() {
+function notifySketchUpReady() {
   if (window.sketchup && sketchup.ready) {
     sketchup.ready();
   }
-});
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', notifySketchUpReady);
+} else {
+  notifySketchUpReady();
+}

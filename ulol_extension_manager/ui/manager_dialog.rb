@@ -41,7 +41,6 @@ module ULOL
         register_callbacks
         @dialog.set_file(html_path)
         @dialog.show
-        push_rows
       end
 
       def show_if_update_available
@@ -72,6 +71,11 @@ module ULOL
           height: HEIGHT,
           style: ::UI::HtmlDialog::STYLE_WINDOW
         )
+
+        @dialog.set_on_closed do
+          @dialog = nil
+          @callbacks_registered = false
+        end
       end
 
       def register_callbacks
