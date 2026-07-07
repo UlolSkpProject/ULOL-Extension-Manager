@@ -12,13 +12,16 @@ module ULOL
 
       MANAGER_EXTENSION_ID = 'ulol_extension_manager'.freeze
       MANIFEST_URL = 'https://ulolskpproject.github.io/ULOL-Extension-Repository/manifest.json'.freeze
+      HIDDEN_EXTENSION_IDS = [
+        MANAGER_EXTENSION_ID,
+        'ulol_tray'
+      ].freeze
       DEFAULT_CATEGORY = 'Etc'.freeze
       CATEGORY_BY_EXTENSION_ID = {
         'indoor3d' => 'SeoulSpace',
         'rm_helper' => 'SeoulSpace',
         'tag_helper' => 'SeoulSpace',
-        'better_ruby_console' => 'Dev',
-        'ulol_tray' => 'Etc'
+        'better_ruby_console' => 'Dev'
       }.freeze
 
       def manager_remote
@@ -59,7 +62,8 @@ module ULOL
 
       def visible_extensions
         manifest_extensions.select do |ext|
-          ext['id'] != MANAGER_EXTENSION_ID && ext.fetch('visibility', 'visible') != 'hidden'
+          !HIDDEN_EXTENSION_IDS.include?(ext['id']) &&
+            ext.fetch('visibility', 'visible') != 'hidden'
         end
       end
 

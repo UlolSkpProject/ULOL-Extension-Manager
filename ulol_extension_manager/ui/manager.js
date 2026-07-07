@@ -22,16 +22,14 @@ const EXTENSION_ORDER = {
   tag_helper: 0,
   rm_helper: 1,
   indoor3d: 2,
-  better_ruby_console: 3,
-  ulol_tray: 4
+  better_ruby_console: 3
 };
 
 const CATEGORY_BY_EXTENSION_ID = {
   indoor3d: 'SeoulSpace',
   rm_helper: 'SeoulSpace',
   tag_helper: 'SeoulSpace',
-  better_ruby_console: 'Dev',
-  ulol_tray: 'Etc'
+  better_ruby_console: 'Dev'
 };
 
 const categoryOpenState = {};
@@ -119,7 +117,7 @@ function rowHtml(row, index) {
             </div>
 
             <div class="detail-actions">
-              <button class="btn-ghost" onclick="openReleaseNote('${id}')">Release Note</button>
+              <button class="btn-ghost" onclick="openReleaseNote('${id}')">Page</button>
             </div>
           </div>
         </div>

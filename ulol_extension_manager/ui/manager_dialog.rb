@@ -141,14 +141,14 @@ module ULOL
         row = @rows.find { |item| item['id'] == extension_id }
 
         unless row
-          show_modal('Release Note', "Release note를 찾을 수 없습니다.\n\n#{extension_id}", 'warning')
+          show_modal('Page', "Page를 찾을 수 없습니다.\n\n#{extension_id}", 'warning')
           return
         end
 
         url = row['release_note'].to_s.strip
 
         if url.empty?
-          show_modal('Release Note', "Release note를 찾을 수 없습니다.\n\n#{extension_id}", 'warning')
+          show_modal('Page', "Page를 찾을 수 없습니다.\n\n#{extension_id}", 'warning')
           return
         end
 
