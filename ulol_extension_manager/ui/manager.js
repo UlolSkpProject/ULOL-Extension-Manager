@@ -347,6 +347,8 @@ function updateManager() {
 }
 
 /* -- Ready ------------------------------------- */
+initExternalFileDropGuard();
+
 function notifySketchUpReady() {
   if (window.sketchup && sketchup.ready) {
     sketchup.ready();
