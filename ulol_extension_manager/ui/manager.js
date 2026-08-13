@@ -91,7 +91,7 @@ function rowHtml(row, index) {
 
   return `
     <tr class="ext-main">
-      <td class="col-name">${name}</td>
+      <td class="col-name" title="${name}">${name}</td>
       <td class="col-current">${currentHtml(row)}</td>
       <td class="col-version">${latest}</td>
       <td><span class="badge ${statusKey}">${statusText}</span></td>
@@ -102,8 +102,9 @@ function rowHtml(row, index) {
           class="btn-toggle"
           aria-expanded="false"
           aria-controls="${detailId}"
+          aria-label="Toggle ${name} details"
           onclick="toggleDetail('${detailId}', '${toggleId}')"
-        >&#8250;</button>
+        ><span class="row-caret" aria-hidden="true"></span></button>
       </td>
     </tr>
 
@@ -193,7 +194,7 @@ function categoryHtml(group) {
           aria-expanded="${group.open}"
           onclick="toggleCategory('${safeKey}')"
         >
-          <span class="category-caret">&#8250;</span>
+          <span class="category-caret" aria-hidden="true"></span>
           <span class="category-name">${safeName}</span>
           <span class="category-count">${group.items.length}</span>
         </button>
