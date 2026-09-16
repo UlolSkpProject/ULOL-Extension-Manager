@@ -20,6 +20,7 @@ module ULOL
       CATEGORY_BY_EXTENSION_ID = {
         'indoor3d' => 'SeoulSpace',
         'rm_helper' => 'SeoulSpace',
+        'seoul_space_verify' => 'SeoulSpace',
         'tag_helper' => 'SeoulSpace',
         'better_ruby_console' => 'Dev'
       }.freeze

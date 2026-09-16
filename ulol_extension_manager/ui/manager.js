@@ -21,13 +21,15 @@ const CATEGORY_ORDER = CATEGORY_CONFIG.reduce((acc, item, index) => {
 const EXTENSION_ORDER = {
   tag_helper: 0,
   rm_helper: 1,
-  indoor3d: 2,
-  better_ruby_console: 3
+  seoul_space_verify: 2,
+  indoor3d: 3,
+  better_ruby_console: 4
 };
 
 const CATEGORY_BY_EXTENSION_ID = {
   indoor3d: 'SeoulSpace',
   rm_helper: 'SeoulSpace',
+  seoul_space_verify: 'SeoulSpace',
   tag_helper: 'SeoulSpace',
   better_ruby_console: 'Dev'
 };
