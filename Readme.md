@@ -1,4 +1,4 @@
-# ULOL Extension Manager
+# SeoulSpace-Extension-Manager
 
 > 팀 내 Custom SketchUp Extension의 설치 · 업데이트 · 삭제를 중앙에서 관리하는 SketchUp Ruby Extension
 
@@ -7,7 +7,7 @@
 ![Ruby](https://img.shields.io/badge/Ruby-3.x-red)
 ![License](https://img.shields.io/badge/license-MIT-lightgrey)
 
-![ULOL Extension Manager UI](docs/images/preview.png)
+![SeoulSpace-Extension-Manager UI](docs/images/preview.png)
 
 ---
 
@@ -36,7 +36,7 @@
 
 기능 업데이트가 발생할 때마다 `.rbz` 파일을 직접 공유하고 팀 전체에 공지하는 반복 작업은 누락과 버전 혼재를 유발함.
 
-ULOL Extension Manager는 이 문제를 해소하기 위해 설계됨.
+SeoulSpace-Extension-Manager는 이 문제를 해소하기 위해 설계됨.
 
 - **관리자**: GitHub Actions workflow를 실행하면 `.rbz` 패키징 → `manifest.json` 갱신 → GitHub Pages 배포까지 자동으로 처리됨.
 - **팀원**: Manager UI에서 버튼 한 번으로 최신 버전 설치·업데이트 가능. SketchUp 시작 시 업데이트 가능 항목이 있으면 Manager가 자동으로 팝업됨.
@@ -63,7 +63,7 @@ ULOL Extension Manager는 이 문제를 해소하기 위해 설계됨.
                  │ HTTPS fetch (manifest + rbz)
                  ▼
 ┌─────────────────────────────────────┐
-│      ULOL Extension Manager         │
+│      SeoulSpace-Extension-Manager         │
 │      (SketchUp Ruby Extension)      │
 │                                     │
 │  UpdateService  ← 버전 비교, 설치     │
@@ -80,7 +80,7 @@ ULOL Extension Manager는 이 문제를 해소하기 위해 설계됨.
 1. [Releases](https://github.com/UlolSkpProject/ULOL-Extension-Manager/releases) 페이지에서 `ULOL_Extension_Manager-x.x.x.rbz` 다운로드
 2. SketchUp → **확장 프로그램 관리자** → **확장 프로그램 설치** → `.rbz` 선택
 3. SketchUp 재시작
-4. 툴바 아이콘 또는 **Extensions → ULOL Extension Manager** 실행
+4. 툴바 아이콘 또는 **Extensions → SeoulSpace-Extension-Manager** 실행
 
 > **Note** 이후 Manager 자체 업데이트는 UI 내 **Update Available** 버튼으로 처리됨. rbz를 다시 수동 설치할 필요 없음.
 
