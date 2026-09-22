@@ -77,7 +77,7 @@ SeoulSpace-Extension-Manager는 이 문제를 해소하기 위해 설계됨.
 
 최초 1회만 수동 설치가 필요함. 이후 업데이트는 Manager UI 내에서 처리 가능.
 
-1. [Releases](https://github.com/UlolSkpProject/ULOL-Extension-Manager/releases) 페이지에서 `ULOL_Extension_Manager-x.x.x.rbz` 다운로드
+1. [Releases](https://github.com/UlolSkpProject/ULOL-Extension-Manager/releases) 페이지에서 `SeoulSpace-Extension-Manager-x.x.x.rbz` 다운로드
 2. SketchUp → **확장 프로그램 관리자** → **확장 프로그램 설치** → `.rbz` 선택
 3. SketchUp 재시작
 4. 툴바 아이콘 또는 **Extensions → SeoulSpace-Extension-Manager** 실행
@@ -246,8 +246,9 @@ ulol_extension_manager/
     ├── manager.js                     ← Extension 목록 렌더링, 액션 핸들러
     ├── modal.css                      ← 확인·알림 모달 스타일
     ├── modal.js                       ← 모달 로직 (showModal / showConfirmModal)
-    └── icons/
-        └── icon.png                   ← 툴바 아이콘
+    ├── icons/
+│   └── extension_manager.svg          ← 32×32 공용 Command 아이콘
+└── seoul_space_toolbar.rb             ← SeoulSpace 공용 툴바 등록
 ```
 
 ---
