@@ -1,5 +1,88 @@
+# frozen_string_literal: true
+# encoding: UTF-8
+
+require_relative 'seoul_space_toolbar'
 require_relative 'update_service'
 require_relative 'ui/manager_dialog'
+
+unless defined?(SeoulSpacePluginsMenu)
+  module SeoulSpacePluginsMenu
+    EXPECTED_GROUPS = %i[tag rm verify indoorgml obj manager].freeze
+    FALLBACK_DELAY = 0.25
+    @groups = {}
+    @timer_id = nil
+    @built = false
+
+    class << self
+      def korean?
+        return false unless defined?(::Sketchup) && ::Sketchup.respond_to?(:get_locale)
+        ::Sketchup.get_locale.to_s.downcase.start_with?('ko')
+      end
+
+      def text(english, korean)
+        korean? ? korean : english
+      end
+
+      def register(group, order:, &builder)
+        raise ArgumentError, 'menu builder is required' unless builder
+
+        @groups[group.to_sym] = { order: Integer(order), builder: builder }
+
+        if ready?
+          cancel_timer
+          build
+        else
+          schedule_build
+        end
+      end
+
+      private
+
+      def menu
+        @menu ||= ::UI.menu('Extensions').add_submenu(
+          text('SeoulSpace Plugins', 'SeoulSpace 플러그인')
+        )
+      end
+
+      def ready?
+        (EXPECTED_GROUPS - @groups.keys).empty?
+      end
+
+      def schedule_build
+        return if @built
+        return unless ::UI.respond_to?(:start_timer)
+
+        cancel_timer
+        @timer_id = ::UI.start_timer(FALLBACK_DELAY, false) do
+          @timer_id = nil
+          build
+        end
+      end
+
+      def cancel_timer
+        return unless @timer_id
+
+        ::UI.stop_timer(@timer_id)
+        @timer_id = nil
+      rescue StandardError
+        @timer_id = nil
+      end
+
+      def build
+        return if @built || @groups.empty?
+
+        target_menu = menu
+        @groups.values.sort_by { |group| group[:order] }.each_with_index do |group, index|
+          target_menu.add_separator if index.positive?
+          group[:builder].call(target_menu)
+        end
+        @built = true
+      rescue StandardError => e
+        puts "[SeoulSpacePluginsMenu] Build failed: #{e.class}: #{e.message}"
+      end
+    end
+  end
+end
 
 module ULOL
   module ExtensionManager
@@ -8,38 +91,39 @@ module ULOL
         ManagerDialog.show
       rescue StandardError => e
         ::UI.messagebox(
-          "ULOL Extension Manager 실행 실패\n\n" \
+          "#{EXTENSION_NAME} 실행 실패\n\n" \
           "#{e.class}\n" \
           "#{e.message}"
         )
       end
-    end
 
-    unless defined?(@menu_loaded)
-      ::UI.menu('Extensions').add_item(EXTENSION_NAME) do
-        show_dialog
+      def register_ui
+        return if @ui_registered
+
+        @command = ::UI::Command.new(EXTENSION_NAME) { show_dialog }
+        @command.menu_text = EXTENSION_NAME
+        @command.tooltip = EXTENSION_NAME
+        @command.status_bar_text = EXTENSION_DESCRIPTION
+
+        icon_path = File.join(__dir__, 'icons', 'extension_manager.svg')
+        if File.file?(icon_path)
+          @command.small_icon = icon_path
+          @command.large_icon = icon_path
+        end
+
+        SeoulSpacePluginsMenu.register(:manager, order: 60) do |menu|
+          menu.add_item(@command)
+        end
+        SeoulSpaceToolbar.register(:manager, order: 60, items: [@command])
+
+        ::UI.start_timer(1.0, false) do
+          ManagerDialog.show_if_update_available
+        end
+
+        @ui_registered = true
       end
-
-      icon_path = File.join(__dir__, 'icons', 'icon.png')
-
-      cmd = ::UI::Command.new(EXTENSION_NAME) do
-        show_dialog
-      end
-
-      cmd.small_icon = icon_path
-      cmd.large_icon = icon_path
-      cmd.tooltip = EXTENSION_NAME
-      cmd.status_bar_text = EXTENSION_DESCRIPTION
-
-      toolbar = ::UI::Toolbar.new(EXTENSION_NAME)
-      toolbar.add_item(cmd)
-      toolbar.show
-
-      ::UI.start_timer(1.0, false) do
-        ManagerDialog.show_if_update_available
-      end
-
-      @menu_loaded = true
     end
   end
 end
+
+ULOL::ExtensionManager.register_ui
