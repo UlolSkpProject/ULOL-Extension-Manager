@@ -338,7 +338,7 @@ window.setManagerDescription = function(description) {
 function updateManager() {
   showConfirmModal(
     'Update Manager',
-    'ULOL Extension Manager를 업데이트할까요?\n\nSketchUp 재시작 후 완전히 반영됩니다.',
+    'SeoulSpace-Extension-Manager를 업데이트할까요?\n\nSketchUp 재시작 후 완전히 반영됩니다.',
     'warning',
     function() {
       sketchup.update_manager();
