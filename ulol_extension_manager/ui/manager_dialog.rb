@@ -17,7 +17,7 @@ module ULOL
         def show_if_update_available
           instance.show_if_update_available
         rescue StandardError => e
-          warn "[ULOL Extension Manager] Auto update check failed: #{e.class}: #{e.message}"
+          warn "[SeoulSpace-Extension-Manager] Auto update check failed: #{e.class}: #{e.message}"
           warn e.backtrace&.first
         end
 
@@ -164,9 +164,9 @@ module ULOL
         refresh_rows
         push_rows
 
-        show_modal('업데이트 완료', "ULOL Extension Manager\n\nSketchUp을 재시작해야 정상 반영됩니다.", 'warning')
+        show_modal('업데이트 완료', "#{ULOL::ExtensionManager::EXTENSION_NAME}\n\nSketchUp을 재시작해야 정상 반영됩니다.", 'warning')
       rescue StandardError => e
-        show_modal('업데이트 실패', "ULOL Extension Manager\n\n#{e.class}\n#{e.message}", 'error')
+        show_modal('업데이트 실패', "#{ULOL::ExtensionManager::EXTENSION_NAME}\n\n#{e.class}\n#{e.message}", 'error')
       end
 
       def refresh_rows
