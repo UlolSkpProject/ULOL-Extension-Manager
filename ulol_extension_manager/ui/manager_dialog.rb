@@ -65,11 +65,11 @@ module ULOL
         @dialog = ::UI::HtmlDialog.new(
           dialog_title: ULOL::ExtensionManager::EXTENSION_NAME,
           preferences_key: 'ULOL_ExtensionManager',
-          scrollable: true,
+          scrollable: false,
           resizable: true,
           width: WIDTH,
           height: HEIGHT,
-          style: ::UI::HtmlDialog::STYLE_WINDOW
+          style: ::UI::HtmlDialog::STYLE_DIALOG
         )
 
         @dialog.set_on_closed do
