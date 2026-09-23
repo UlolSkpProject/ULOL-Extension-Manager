@@ -54,20 +54,30 @@ body {
 /* ── Header ───────────────────────────────────── */
 .header {
   display: flex;
-  align-items: flex-start;
-  gap: 10px;
+  align-items: center;
+  gap: 12px;
   flex-shrink: 0;
 }
 
 .header-title {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  gap: 14px;
+}
+
+.header-title h1 {
+  flex: 0 0 auto;
 }
 
 .header-description {
-  font-size: 11px;
+  min-width: 0;
+  overflow: hidden;
   color: var(--text-secondary);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .header h1 {
@@ -265,13 +275,20 @@ tbody::-webkit-scrollbar-track { background: transparent; }
 tbody::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
 tbody::-webkit-scrollbar-thumb:hover { background: var(--border-hover); }
 
-/* column widths — must match between thead and tbody */
-th:nth-child(1), td:nth-child(1) { width: 22%; }
-th:nth-child(2), td:nth-child(2) { width: 20%; }
-th:nth-child(3), td:nth-child(3) { width: 10%; }
-th:nth-child(4), td:nth-child(4) { width: 15%; }
-th:nth-child(5), td:nth-child(5) { width: auto; }
-th:nth-child(6), td:nth-child(6) { width: 58px; }
+/* column widths — Name + five equally spaced data/action columns */
+thead th:nth-child(1),
+tr.ext-main td:nth-child(1) { width: 28%; }
+
+thead th:nth-child(2),
+thead th:nth-child(3),
+thead th:nth-child(4),
+thead th:nth-child(5),
+thead th:nth-child(6),
+tr.ext-main td:nth-child(2),
+tr.ext-main td:nth-child(3),
+tr.ext-main td:nth-child(4),
+tr.ext-main td:nth-child(5),
+tr.ext-main td:nth-child(6) { width: 14.4%; }
 
 /* ── Main row ─────────────────────────────────── */
 tr.ext-description {
