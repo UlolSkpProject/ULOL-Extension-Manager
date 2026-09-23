@@ -61,23 +61,22 @@ function distributionLabel(distribution) {
 function actionHtml(row) {
   const id = escapeHtml(row.id);
   const distribution = row.distribution || 'active';
+  let buttons = '';
 
   if (distribution === 'disabled') {
-    return `<button disabled>Disabled</button>`;
-  }
-
-  if (row.status === 'not_installed') {
-    return `<button class="btn-primary" onclick="installExtension('${id}', '${distribution}', 'install')">Install</button>`;
-  }
-
-  if (row.status === 'update_available') {
-    return `
+    buttons = '<button disabled>Disabled</button>';
+  } else if (row.status === 'not_installed') {
+    buttons = `<button class="btn-primary" onclick="installExtension('${id}', '${distribution}', 'install')">Install</button>`;
+  } else if (row.status === 'update_available') {
+    buttons = `
       <button class="btn-primary" onclick="installExtension('${id}', '${distribution}', 'update')">Update</button>
       <button class="btn-danger" onclick="uninstallExtension('${id}')">Delete</button>
     `;
+  } else {
+    buttons = `<button class="btn-danger" onclick="uninstallExtension('${id}')">Delete</button>`;
   }
 
-  return `<button class="btn-danger" onclick="uninstallExtension('${id}')">Delete</button>`;
+  return `<span class="action-buttons">${buttons}</span>`;
 }
 
 function rowHtml(row) {
