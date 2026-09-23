@@ -369,10 +369,20 @@ td.col-version {
 
 /* ── Action cell ──────────────────────────────── */
 td.col-action {
-  display: flex;
-  gap: 5px;
+  overflow: visible;
+  text-align: center;
+}
+
+.action-buttons {
+  display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.action-buttons > button {
+  flex: 0 0 auto;
 }
 
 /* ── Buttons ──────────────────────────────────── */
