@@ -72,10 +72,13 @@ body {
 }
 
 .header-description {
+  flex: 1;
   min-width: 0;
+  margin-left: auto;
   overflow: hidden;
   color: var(--text-secondary);
   font-size: 11px;
+  text-align: right;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
