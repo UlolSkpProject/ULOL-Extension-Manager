@@ -94,8 +94,8 @@ module ULOL
           uninstall_extension(extension_id)
         end
 
-        @dialog.add_action_callback('open_release_note') do |_ctx, extension_id|
-          open_release_note(extension_id)
+        @dialog.add_action_callback('open_info') do |_ctx, extension_id|
+          open_info(extension_id)
         end
 
         @dialog.add_action_callback('open_developer_page') do |_|
@@ -141,18 +141,18 @@ module ULOL
         show_modal('삭제 실패', "#{extension_id}\n\n#{e.class}\n#{e.message}\n\n#{e.backtrace&.first}", 'error')
       end
 
-      def open_release_note(extension_id)
+      def open_info(extension_id)
         row = @rows.find { |item| item['id'] == extension_id }
 
         unless row
-          show_modal('Page', "Page를 찾을 수 없습니다.\n\n#{extension_id}", 'warning')
+          show_modal('Info', "Info를 찾을 수 없습니다.\n\n#{extension_id}", 'warning')
           return
         end
 
         url = row['release_note'].to_s.strip
 
         if url.empty?
-          show_modal('Page', "Page를 찾을 수 없습니다.\n\n#{extension_id}", 'warning')
+          show_modal('Info', "Info를 찾을 수 없습니다.\n\n#{extension_id}", 'warning')
           return
         end
 
