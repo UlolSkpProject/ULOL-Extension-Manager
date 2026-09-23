@@ -94,7 +94,7 @@ function rowHtml(row) {
       <td class="col-name" title="${name}">${name}</td>
       <td class="col-current">${currentHtml(row)}</td>
       <td class="col-version">${latest}</td>
-      <td><span class="badge ${statusKey}">${statusText}</span></td>
+      <td class="col-status"><span class="badge ${statusKey}">${statusText}</span></td>
       <td class="col-action">${actionHtml(row)}</td>
       <td class="col-info">
         <button class="btn-ghost btn-info" onclick="openInfo('${id}')">Info</button>
