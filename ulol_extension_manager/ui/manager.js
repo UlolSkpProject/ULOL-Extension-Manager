@@ -80,7 +80,7 @@ function actionHtml(row) {
   return `<button class="btn-danger" onclick="uninstallExtension('${id}')">Delete</button>`;
 }
 
-function rowHtml(row, index) {
+function rowHtml(row) {
   const id           = escapeHtml(row.id);
   const name         = escapeHtml(row.name);
   const latest       = escapeHtml(row.version);
@@ -88,8 +88,6 @@ function rowHtml(row, index) {
   const statusKey    = escapeHtml(distribution);
   const statusText   = escapeHtml(distributionLabel(distribution));
   const desc         = escapeHtml(row.description || '설명이 없습니다.');
-  const detailId     = `detail-${index}`;
-  const toggleId     = `toggle-${index}`;
 
   return `
     <tr class="ext-main">
@@ -98,32 +96,14 @@ function rowHtml(row, index) {
       <td class="col-version">${latest}</td>
       <td><span class="badge ${statusKey}">${statusText}</span></td>
       <td class="col-action">${actionHtml(row)}</td>
-      <td>
-        <button
-          id="${toggleId}"
-          class="btn-toggle"
-          aria-expanded="false"
-          aria-controls="${detailId}"
-          aria-label="Toggle ${name} details"
-          onclick="toggleDetail('${detailId}', '${toggleId}')"
-        ><span class="row-caret" aria-hidden="true"></span></button>
+      <td class="col-info">
+        <button class="btn-ghost btn-info" onclick="openInfo('${id}')">Info</button>
       </td>
     </tr>
 
-    <tr class="ext-detail">
+    <tr class="ext-description">
       <td colspan="6">
-        <div class="detail-inner" id="${detailId}">
-          <div class="detail-body">
-            <div class="detail-section">
-              <span class="detail-label">Description</span>
-              <span class="detail-text">${desc}</span>
-            </div>
-
-            <div class="detail-actions">
-              <button class="btn-ghost" onclick="openReleaseNote('${id}')">Page</button>
-            </div>
-          </div>
-        </div>
+        <div class="description-text">${desc}</div>
       </td>
     </tr>
   `;
@@ -202,10 +182,10 @@ function categoryHtml(group) {
         </button>
       </td>
     </tr>
-    ${group.items.map((row, index) => {
-      return rowHtml(row, `${safeKey}-${index}`)
+    ${group.items.map((row) => {
+      return rowHtml(row)
         .replaceAll('class="ext-main"', `class="ext-main category-item${rowClass}" data-category="${safeKey}"`)
-        .replaceAll('class="ext-detail"', `class="ext-detail category-item${rowClass}" data-category="${safeKey}"`);
+        .replaceAll('class="ext-description"', `class="ext-description category-item${rowClass}" data-category="${safeKey}"`);
     }).join('')}
   `;
 }
@@ -229,18 +209,6 @@ window.toggleCategory = function(key) {
   document.querySelectorAll(`tr.category-item[data-category="${key}"]`).forEach((row) => {
     row.classList.toggle('category-collapsed', !isOpen);
   });
-};
-
-/* -- Toggle ------------------------------------ */
-window.toggleDetail = function(detailId, toggleId) {
-  const inner  = document.getElementById(detailId);
-  const toggle = document.getElementById(toggleId);
-  if (!inner || !toggle) return;
-
-  const isOpen = inner.classList.contains('open');
-  inner.classList.toggle('open', !isOpen);
-  toggle.classList.toggle('open', !isOpen);
-  toggle.setAttribute('aria-expanded', String(!isOpen));
 };
 
 /* -- Render ------------------------------------ */
@@ -300,8 +268,8 @@ function uninstallExtension(id) {
   );
 }
 
-function openReleaseNote(id) {
-  sketchup.open_release_note(id);
+function openInfo(id) {
+  sketchup.open_info(id);
 }
 
 function openDeveloperPage() {
