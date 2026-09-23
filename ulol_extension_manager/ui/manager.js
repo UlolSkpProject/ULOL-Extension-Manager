@@ -276,8 +276,20 @@ function openDeveloperPage() {
 }
 
 function copyDeveloperEmail() {
-  navigator.clipboard.writeText('jeffk0408@naver.com');
-  alert('이메일 주소가 복사되었습니다.');
+  const email = 'jeffk0408@naver.com';
+
+  if (!navigator.clipboard || !navigator.clipboard.writeText) {
+    showModal('복사 실패', email, 'warning');
+    return;
+  }
+
+  navigator.clipboard.writeText(email)
+    .then(function() {
+      showModal('복사 완료', '이메일 주소가 복사되었습니다.\n\n' + email, 'success');
+    })
+    .catch(function() {
+      showModal('복사 실패', email, 'warning');
+    });
 }
 
 window.setManagerName = function(name) {
