@@ -299,7 +299,7 @@ td.col-name {
 
 td.col-current,
 td.col-version,
-td.ext-status,
+td.col-status,
 td.col-action,
 td.col-info {
   text-align: center;
