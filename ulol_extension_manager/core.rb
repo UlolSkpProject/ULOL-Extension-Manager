@@ -98,17 +98,17 @@ module ULOL
       end
 
       def register_ui
-        return if @ui_registered
+        unless @command
+          @command = ::UI::Command.new(EXTENSION_NAME) { show_dialog }
+          @command.menu_text = EXTENSION_NAME
+          @command.tooltip = EXTENSION_NAME
+          @command.status_bar_text = EXTENSION_DESCRIPTION
 
-        @command = ::UI::Command.new(EXTENSION_NAME) { show_dialog }
-        @command.menu_text = EXTENSION_NAME
-        @command.tooltip = EXTENSION_NAME
-        @command.status_bar_text = EXTENSION_DESCRIPTION
-
-        icon_path = File.join(__dir__, 'icons', 'extension_manager.svg')
-        if File.file?(icon_path)
-          @command.small_icon = icon_path
-          @command.large_icon = icon_path
+          icon_path = File.join(__dir__, 'icons', 'extension_manager.svg')
+          if File.file?(icon_path)
+            @command.small_icon = icon_path
+            @command.large_icon = icon_path
+          end
         end
 
         SeoulSpacePluginsMenu.register(:manager, order: 60) do |menu|
@@ -116,8 +116,11 @@ module ULOL
         end
         SeoulSpaceToolbar.register(:manager, order: 60, items: [@command])
 
-        ::UI.start_timer(1.0, false) do
-          ManagerDialog.show_if_update_available
+        unless @update_check_scheduled
+          ::UI.start_timer(1.0, false) do
+            ManagerDialog.show_if_update_available
+          end
+          @update_check_scheduled = true
         end
 
         @ui_registered = true
