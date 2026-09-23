@@ -291,11 +291,22 @@ td {
   text-overflow: ellipsis;
 }
 
-td.col-name    { font-weight: 500; color: var(--text-primary); }
-td.col-current {
-  text-align: center;
-  white-space: nowrap;
+td.col-name {
+  font-weight: 500;
+  color: var(--text-primary);
+  text-align: left;
+}
 
+td.col-current,
+td.col-version,
+td.ext-status,
+td.col-action,
+td.col-info {
+  text-align: center;
+}
+
+td.col-current {
+  white-space: nowrap;
   font-family: var(--font-mono);
   font-size: 12px;
   color: var(--text-secondary);
@@ -303,7 +314,6 @@ td.col-current {
 
 td.col-version {
   white-space: nowrap;
-
   font-family: var(--font-mono);
   font-size: 12px;
   color: var(--text-secondary);
