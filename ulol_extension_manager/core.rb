@@ -174,8 +174,6 @@ module ULOL
           end
           @manager_initialization_scheduled = true
         end
-
-        @ui_registered = true
       end
     end
   end
