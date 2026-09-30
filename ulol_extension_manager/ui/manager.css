@@ -111,12 +111,6 @@ body {
   white-space: nowrap;
 }
 
-.header .subtitle {
-  color: var(--muted);
-  font-family: var(--mono-font);
-  font-size: 11px;
-}
-
 .manager-update {
   height: var(--control-height);
   padding: 0 11px;
@@ -579,11 +573,6 @@ td.col-action {
 .autoload-switch input:checked + .autoload-track::before {
   top: 1px;
   background: var(--success);
-}
-
-.autoload-switch input:disabled + .autoload-track {
-  cursor: default;
-  opacity: 0.35;
 }
 
 .empty-value {
