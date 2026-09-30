@@ -34,6 +34,7 @@ module ULOL
       @load_states = {}
       @initialized = false
       @initializing = false
+      @migration_restart_required = false
 
       def manager_remote
         manifest_extensions.find { |ext| ext['id'] == MANAGER_EXTENSION_ID }
@@ -200,6 +201,10 @@ module ULOL
         value == true || value.to_s == 'true'
       end
 
+      def migration_restart_required?
+        @migration_restart_required == true
+      end
+
       def autoload_installed_extensions
         installed_metadata_records.each do |metadata|
           next unless autoload_enabled?(metadata['id'])
@@ -220,18 +225,22 @@ module ULOL
         @initializing = true
 
         begin
+          migration_restart_required = false
+          cleanup_restart_required = false
+
           begin
-            migrate_legacy_installs(visible_extensions)
+            migration_restart_required = migrate_legacy_installs(visible_extensions)
           rescue StandardError, ScriptError => e
             warn "[SeoulSpace-Extension-Manager] Legacy migration check failed: #{e.class}: #{e.message}"
           end
 
           begin
-            cleanup_pending_legacy_sources
+            cleanup_restart_required = cleanup_pending_legacy_sources
           rescue StandardError, ScriptError => e
             warn "[SeoulSpace-Extension-Manager] Legacy cleanup failed: #{e.class}: #{e.message}"
           end
 
+          @migration_restart_required = migration_restart_required || cleanup_restart_required
           autoload_installed_extensions
           true
         ensure
@@ -286,22 +295,24 @@ module ULOL
       private_class_method :download_file
 
       def migrate_legacy_installs(remotes)
+        restart_required = false
+
         remotes.each do |remote|
           begin
-            migrate_legacy_install(remote)
+            result = migrate_legacy_install(remote)
+            restart_required = true if result == :restart_required
           rescue StandardError, ScriptError => e
             warn "[SeoulSpace-Extension-Manager] Migration failed for #{remote['id']}: #{e.class}: #{e.message}"
           end
         end
+
+        restart_required
       end
       private_class_method :migrate_legacy_installs
 
       def migrate_legacy_install(remote)
         extension_id = validated_extension_id(remote['id'])
         return false if installed_metadata(extension_id)
-
-        registered = registered_extension(remote['name'], managed: false)
-        return false unless registered
 
         loader = validated_relative_path(remote['loader'], 'loader', single_component: true)
         source_dir = validated_relative_path(remote['source_dir'], 'source_dir', single_component: true)
@@ -312,7 +323,9 @@ module ULOL
         legacy_loader = File.join(plugins_dir, loader)
         legacy_source = File.join(plugins_dir, source_dir)
         return false unless File.file?(legacy_loader) && Dir.exist?(legacy_source)
-        return false unless path_within?(registered.extension_path, legacy_source)
+
+        registered = registered_extension(remote['name'], managed: false)
+        was_loaded = !!(registered && registered.loaded?)
 
         root = managed_root
         FileUtils.mkdir_p(root)
@@ -323,41 +336,62 @@ module ULOL
 
         stage_dir = Dir.mktmpdir(".#{extension_id}-migration-", root)
         installed = false
+        moved_loader = false
+        moved_source = false
 
         begin
-          FileUtils.cp(legacy_loader, File.join(stage_dir, loader))
-          FileUtils.cp_r(legacy_source, File.join(stage_dir, source_dir))
+          FileUtils.mv(legacy_loader, File.join(stage_dir, loader))
+          moved_loader = true
+          FileUtils.mv(legacy_source, File.join(stage_dir, source_dir))
+          moved_source = true
 
-          local_version = registered.version.to_s.empty? ? remote['version'] : registered.version
-          write_metadata(
-            stage_dir,
-            remote,
-            version: local_version,
-            legacy_cleanup_pending: true
-          )
+          local_version =
+            if registered && !registered.version.to_s.empty?
+              registered.version
+            else
+              remote['version']
+            end
+
+          write_metadata(stage_dir, remote, version: local_version)
 
           FileUtils.mv(stage_dir, install_dir)
           stage_dir = nil
           installed = true
 
-          autoload = if registered.respond_to?(:load_on_start?)
-                       registered.load_on_start?
-                     else
-                       registered.loaded?
-                     end
-          set_autoload(extension_id, autoload)
-
-          File.delete(legacy_loader)
-          if registered.loaded?
-            @load_states[extension_id] = 'restart_required'
+          if registered
+            autoload = if registered.respond_to?(:load_on_start?)
+                         registered.load_on_start?
+                       else
+                         registered.loaded?
+                       end
+            set_autoload(extension_id, autoload)
           else
-            cleanup_pending_legacy_source(installed_metadata(extension_id))
-            @load_states[extension_id] = 'unloaded'
+            ensure_autoload_default(extension_id)
           end
 
-          true
+          if was_loaded
+            @load_states[extension_id] = 'restart_required'
+            :restart_required
+          else
+            @load_states[extension_id] = 'unloaded'
+            :migrated
+          end
         rescue StandardError, ScriptError
-          FileUtils.rm_rf(install_dir) if installed && File.exist?(legacy_loader) && Dir.exist?(install_dir)
+          rollback_root = installed ? install_dir : stage_dir
+
+          if rollback_root && Dir.exist?(rollback_root)
+            migrated_loader = File.join(rollback_root, loader)
+            migrated_source = File.join(rollback_root, source_dir)
+
+            if moved_loader && File.file?(migrated_loader) && !File.exist?(legacy_loader)
+              FileUtils.mv(migrated_loader, legacy_loader)
+            end
+            if moved_source && Dir.exist?(migrated_source) && !File.exist?(legacy_source)
+              FileUtils.mv(migrated_source, legacy_source)
+            end
+          end
+
+          FileUtils.rm_rf(install_dir) if installed && Dir.exist?(install_dir)
           raise
         ensure
           FileUtils.rm_rf(stage_dir) if stage_dir && Dir.exist?(stage_dir)
@@ -519,9 +553,14 @@ module ULOL
       private_class_method :installed_metadata_records
 
       def cleanup_pending_legacy_sources
+        restart_required = false
+
         installed_metadata_records.each do |metadata|
-          cleanup_pending_legacy_source(metadata)
+          result = cleanup_pending_legacy_source(metadata)
+          restart_required = true if result == :restart_required
         end
+
+        restart_required
       end
       private_class_method :cleanup_pending_legacy_sources
 
@@ -529,13 +568,14 @@ module ULOL
         return false unless metadata && metadata['legacy_cleanup_pending']
 
         legacy = registered_extension(metadata['name'], managed: false)
-        return false if legacy && legacy.loaded?
+        was_loaded = !!(legacy && legacy.loaded?)
 
         loader = validated_relative_path(metadata['loader'], 'loader', single_component: true)
         source_dir = validated_relative_path(metadata['source_dir'], 'source_dir', single_component: true)
         legacy_loader = File.join(plugins_dir, loader)
         legacy_source = File.join(plugins_dir, source_dir)
-        return false if File.exist?(legacy_loader)
+
+        File.delete(legacy_loader) if File.file?(legacy_loader)
 
         if Dir.exist?(legacy_source)
           FileUtils.rm_rf(legacy_source)
@@ -545,7 +585,13 @@ module ULOL
         metadata = metadata.dup
         metadata.delete('legacy_cleanup_pending')
         save_metadata(extension_install_dir(metadata['id']), metadata)
-        true
+
+        if was_loaded
+          @load_states[metadata['id']] = 'restart_required'
+          :restart_required
+        else
+          true
+        end
       end
       private_class_method :cleanup_pending_legacy_source
 
