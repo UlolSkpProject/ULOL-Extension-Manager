@@ -196,11 +196,7 @@ module ULOL
       end
 
       def autoload_enabled?(extension_id)
-        value = ::Sketchup.read_default(
-          PREFERENCE_KEY,
-          autoload_preference_name(extension_id),
-          false
-        )
+        value = autoload_preference(extension_id)
         value == true || value.to_s == 'true'
       end
 
@@ -393,9 +389,9 @@ module ULOL
           new_install_placed = true
 
           remove_legacy_install(remote)
+          ensure_autoload_default(extension_id)
 
           if legacy
-            set_autoload(extension_id, true)
             @load_states[extension_id] = 'restart_required'
           else
             @load_states[extension_id] = previous_state || 'unloaded'
@@ -709,6 +705,22 @@ module ULOL
         "autoload_#{validated_extension_id(extension_id)}"
       end
       private_class_method :autoload_preference_name
+
+      def autoload_preference(extension_id)
+        ::Sketchup.read_default(
+          PREFERENCE_KEY,
+          autoload_preference_name(extension_id),
+          nil
+        )
+      end
+      private_class_method :autoload_preference
+
+      def ensure_autoload_default(extension_id)
+        return unless autoload_preference(extension_id).nil?
+
+        set_autoload(extension_id, true)
+      end
+      private_class_method :ensure_autoload_default
     end
   end
 end

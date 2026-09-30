@@ -170,33 +170,26 @@ function versionHtml(uiState) {
 }
 
 function autoloadToggleHtml(row, uiState) {
+  if (!uiState.canToggleStartup || !uiState.startupState) return '';
+
   const id = escapeHtml(row.id);
   const checked = uiState.startupState === STARTUP_STATE.ON ? 'checked' : '';
 
   return `
-    <label class="autoload-switch" title="Load automatically when SketchUp starts">
-      <input type="checkbox" onchange="setExtensionAutoload('${id}', this.checked)" ${checked}>
+    <label class="autoload-switch" title="Load automatically">
+      <input
+        type="checkbox"
+        aria-label="Load automatically"
+        onchange="setExtensionAutoload('${id}', this.checked)"
+        ${checked}
+      >
       <span class="autoload-track"></span>
     </label>
   `;
 }
 
-function stateHtml(row, uiState) {
-  const startup = uiState.canToggleStartup && uiState.startupState
-    ? `
-      <div class="state-setting">
-        <span class="state-setting-label">Load automatically</span>
-        ${autoloadToggleHtml(row, uiState)}
-      </div>
-    `
-    : '';
-
-  return `
-    <div class="state-content">
-      <span class="badge ${uiState.statusKey}">${escapeHtml(uiState.statePrimaryLabel)}</span>
-      ${startup}
-    </div>
-  `;
+function stateBadgeHtml(uiState) {
+  return `<span class="badge ${uiState.statusKey}">${escapeHtml(uiState.statePrimaryLabel)}</span>`;
 }
 
 function primaryActionHtml(row, uiState) {
@@ -208,13 +201,13 @@ function primaryActionHtml(row, uiState) {
 
   switch (uiState.primaryAction) {
     case PRIMARY_ACTION.INSTALL:
-      return `<button class="btn-primary" onclick="installExtension('${id}', '${distribution}', 'install')" ${disabled}>Install</button>`;
+      return `<button class="btn-primary btn-action-icon" title="Install" aria-label="Install" onclick="installExtension('${id}', '${distribution}', 'install')" ${disabled}><span aria-hidden="true">📥</span></button>`;
     case PRIMARY_ACTION.UPDATE:
-      return `<button class="btn-primary" onclick="installExtension('${id}', '${distribution}', 'update')" ${disabled}>Update</button>`;
+      return `<button class="btn-primary" title="Update" aria-label="Update" onclick="installExtension('${id}', '${distribution}', 'update')" ${disabled}>Update</button>`;
     case PRIMARY_ACTION.RESTART:
-      return `<button class="btn-primary" onclick="requestRestart('${id}')">Restart</button>`;
+      return `<button class="btn-primary" title="Restart" aria-label="Restart" onclick="requestRestart('${id}')">Restart</button>`;
     case PRIMARY_ACTION.LOAD:
-      return `<button class="btn-primary" onclick="loadExtension('${id}')">Load now</button>`;
+      return `<button class="btn-primary btn-load btn-action-icon" title="Load" aria-label="Load" onclick="loadExtension('${id}')"><span aria-hidden="true">▶️</span></button>`;
     default:
       return '';
   }
@@ -224,7 +217,7 @@ function managementActionHtml(row, uiState) {
   const id = escapeHtml(row.id);
   return uiState.managementActions.map((action) => {
     if (action === MANAGEMENT_ACTION.DELETE) {
-      return `<button class="btn-danger" onclick="uninstallExtension('${id}')">Delete</button>`;
+      return `<button class="btn-danger btn-action-icon" title="Delete" aria-label="Delete" onclick="uninstallExtension('${id}')"><span aria-hidden="true">🗑️</span></button>`;
     }
     return '';
   }).join('');
@@ -251,12 +244,15 @@ function rowHtml(row) {
 
   return `
     <tr class="ext-main">
+      <td class="col-autoload-control">${autoloadToggleHtml(row, uiState)}</td>
       <td class="col-extension" title="${name}">
-        <div class="extension-name">${name}</div>
+        <div class="extension-title-row">
+          <span class="extension-name">${name}</span>
+          ${stateBadgeHtml(uiState)}
+        </div>
         <div class="description-text">${desc}</div>
       </td>
       <td class="col-version">${versionHtml(uiState)}</td>
-      <td class="col-state">${stateHtml(row, uiState)}</td>
       <td class="col-action">${actionHtml(row, uiState)}</td>
     </tr>
   `;
