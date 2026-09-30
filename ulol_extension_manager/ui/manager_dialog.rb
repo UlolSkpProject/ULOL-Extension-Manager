@@ -5,7 +5,7 @@ require 'json'
 module ULOL
   module ExtensionManager
     class ManagerDialog
-      WIDTH = 980
+      WIDTH = 740
       HEIGHT = 520
 
       class << self
@@ -72,6 +72,8 @@ module ULOL
           resizable: true,
           width: WIDTH,
           height: HEIGHT,
+          min_width: WIDTH,
+          max_width: WIDTH,
           style: ::UI::HtmlDialog::STYLE_DIALOG
         )
 

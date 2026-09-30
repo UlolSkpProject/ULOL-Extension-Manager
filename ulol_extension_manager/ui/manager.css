@@ -34,8 +34,8 @@
 
   --radius: 7px;
   --control-height: 34px;
-  --autoload-toggle-width: 18px;
-  --autoload-toggle-spacing: 9px;
+  --autoload-toggle-width: 9px;
+  --autoload-toggle-spacing: 4.5px;
   --ui-font: "Pretendard", "Malgun Gothic", "Apple SD Gothic Neo", Arial, sans-serif;
   --mono-font: Consolas, "Malgun Gothic", monospace;
 }
@@ -556,7 +556,7 @@ td.col-action {
 
 .autoload-track {
   position: absolute;
-  inset: 0 2px;
+  inset: 0;
   border: 1px solid var(--border-strong);
   border-radius: 999px;
   background: var(--surface-raised);
@@ -566,23 +566,19 @@ td.col-action {
 
 .autoload-track::before {
   position: absolute;
-  top: 21px;
-  left: 2px;
-  width: 8px;
-  height: 8px;
+  /* Align the 5px knob center with each 9px capsule cap center. */
+  top: 26px;
+  left: 1px;
+  width: 5px;
+  height: 5px;
   border-radius: 50%;
   background: var(--muted);
   content: "";
   transition: top 0.12s, background 0.12s;
 }
 
-.autoload-switch input:checked + .autoload-track {
-  border-color: rgba(62, 188, 113, 0.42);
-  background: var(--success-soft);
-}
-
 .autoload-switch input:checked + .autoload-track::before {
-  top: 4px;
+  top: 1px;
   background: var(--success);
 }
 
@@ -615,21 +611,27 @@ td.col-action {
 }
 
 .action-buttons button {
+  border-radius: 2.5px;
   flex: 0 0 auto;
-  padding-right: 7px;
-  padding-left: 7px;
+  padding-right: 3px;
+  padding-left: 3px;
 }
 
-.btn-action-icon {
+.action-buttons button,
+.action-buttons button:hover {
+  background: transparent;
+}
+
+.action-buttons .btn-action-icon {
   display: inline-flex;
-  width: 30px;
-  min-width: 30px;
-  height: 30px;
-  min-height: 30px;
+  width: 18px;
+  min-width: 18px;
+  height: 18px;
+  min-height: 18px;
   align-items: center;
   justify-content: center;
   padding: 0;
-  font-size: 15px;
+  font-size: 13px;
 }
 
 /* Footer */
