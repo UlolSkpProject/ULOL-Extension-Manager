@@ -87,17 +87,6 @@ module ULOL
         File.join(plugins_dir, MANAGED_FOLDER_NAME)
       end
 
-      def installed_extensions
-        ::Sketchup.extensions.map do |ext|
-          {
-            name: ext.name,
-            version: ext.version,
-            loaded: ext.loaded?,
-            extension_path: ext.extension_path
-          }
-        end
-      end
-
       def build_status
         visible_extensions.map do |remote|
           metadata = installed_metadata(remote['id'])
@@ -114,8 +103,6 @@ module ULOL
               'update_available'
             elsif Gem::Version.new(remote_version) > Gem::Version.new(local_version)
               'update_available'
-            elsif legacy
-              'migration_available'
             else
               'up_to_date'
             end
@@ -254,37 +241,6 @@ module ULOL
         raise "Extension is not installed in #{MANAGED_FOLDER_NAME}: #{extension_id}" unless metadata
 
         load_installed_extension(metadata)
-      end
-
-      def reload_extension(extension_id)
-        metadata = installed_metadata(extension_id)
-        raise "Extension is not installed in #{MANAGED_FOLDER_NAME}: #{extension_id}" unless metadata
-
-        registered = registered_extension(metadata['name'], managed: true)
-        unless registered && registered.loaded? && managed_registered_extension?(registered)
-          return load_installed_extension(metadata)
-        end
-
-        entry_path = resolve_ruby_file(registered.extension_path)
-        raise "Loaded extension entry not found: #{registered.extension_path}" unless entry_path
-        unless File.extname(entry_path).downcase == '.rb'
-          raise 'Encrypted extensions cannot be reloaded; restart SketchUp instead.'
-        end
-
-        reload_files(entry_path).each { |path| Kernel.load(path) }
-        @load_states[extension_id] = 'loaded'
-        true
-      rescue StandardError, ScriptError
-        @load_states[extension_id] = 'error'
-        raise
-      end
-
-      def any_update_available?(current_manager_version)
-        manager_status = manager_update_status(current_manager_version)
-        manager_has_update = manager_status && manager_status['update_available']
-        extension_has_update = build_status.any? { |row| row['status'] == 'update_available' }
-
-        manager_has_update || extension_has_update
       end
 
       def download_file(url, destination)
@@ -616,28 +572,6 @@ module ULOL
       end
       private_class_method :load_installed_extension
 
-      def reload_files(entry_path)
-        directory = File.dirname(entry_path)
-        dependencies = []
-
-        File.foreach(entry_path, encoding: 'UTF-8') do |line|
-          match = line.match(/^\s*require_relative\s+['"](.+?)['"]/)
-          next unless match
-
-          dependency = resolve_ruby_file(File.expand_path(match[1], directory))
-          dependencies << dependency if dependency && !dependencies.include?(dependency)
-        end
-
-        dependencies << entry_path
-      end
-      private_class_method :reload_files
-
-      def resolve_ruby_file(path)
-        candidates = File.extname(path).empty? ? %w[.rb .rbe .rbs].map { |ext| "#{path}#{ext}" } : [path]
-        candidates.find { |candidate| File.file?(candidate) }
-      end
-      private_class_method :resolve_ruby_file
-
       def runtime_state(remote, registered, metadata)
         explicit = @load_states[remote['id']]
         return explicit if explicit
@@ -680,15 +614,6 @@ module ULOL
         false
       end
       private_class_method :managed_registered_extension?
-
-      def path_within?(path, directory)
-        normalized_path = File.expand_path(path.to_s).tr('\\', '/').downcase
-        normalized_directory = File.expand_path(directory).tr('\\', '/').downcase.sub(%r{/+\z}, '')
-        normalized_path.start_with?("#{normalized_directory}/")
-      rescue StandardError
-        false
-      end
-      private_class_method :path_within?
 
       def legacy_install?(remote)
         !registered_extension(remote['name'], managed: false).nil?
