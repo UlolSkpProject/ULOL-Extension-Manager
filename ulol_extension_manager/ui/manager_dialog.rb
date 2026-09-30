@@ -109,10 +109,6 @@ module ULOL
           run_extension(extension_id, :reload)
         end
 
-        @dialog.add_action_callback('open_info') do |_ctx, extension_id|
-          open_info(extension_id)
-        end
-
         @dialog.add_action_callback('open_developer_page') do |_|
           url = UpdateService.manager_remote&.[]('release_note').to_s.strip
 
@@ -139,9 +135,9 @@ module ULOL
         if mode == 'migrate'
           show_modal('마이그레이션 완료', "#{id}\n\nSketchUp을 재시작하면 SeoulSpaceTools에서 자동으로 로드됩니다.", 'warning')
         elsif mode == 'update'
-          show_modal('업데이트 완료', "#{id}\n\nRuntime 열의 Reload 또는 Load 버튼으로 새 버전을 실행할 수 있습니다.", 'success')
+          show_modal('업데이트 완료', "#{id}\n\nExtension 상태를 확인해 변경 사항을 적용하세요.", 'success')
         else
-          show_modal('설치 완료', "#{id}\n\nRuntime 열의 Load 버튼으로 실행하거나 Load On Start를 켜세요.", 'success')
+          show_modal('설치 완료', "#{id}\n\nAction 열의 Load now 버튼으로 실행하거나 Load automatically를 켜세요.", 'success')
         end
       rescue StandardError => e
         show_modal('설치/업데이트 실패', "#{id}\n\n#{e.class}\n#{e.message}", 'error')
@@ -163,7 +159,7 @@ module ULOL
         refresh_rows
         push_rows
       rescue StandardError => e
-        show_modal('Load On Start 설정 실패', "#{extension_id}\n\n#{e.class}\n#{e.message}", 'error')
+        show_modal('Load automatically 설정 실패', "#{extension_id}\n\n#{e.class}\n#{e.message}", 'error')
       end
 
       def run_extension(extension_id, action)
@@ -182,24 +178,6 @@ module ULOL
         refresh_rows
         push_rows
         show_modal('Extension 실행 실패', "#{extension_id}\n\n#{e.class}\n#{e.message}", 'error')
-      end
-
-      def open_info(extension_id)
-        row = @rows.find { |item| item['id'] == extension_id }
-
-        unless row
-          show_modal('Info', "Info를 찾을 수 없습니다.\n\n#{extension_id}", 'warning')
-          return
-        end
-
-        url = row['release_note'].to_s.strip
-
-        if url.empty?
-          show_modal('Info', "Info를 찾을 수 없습니다.\n\n#{extension_id}", 'warning')
-          return
-        end
-
-        ::UI.openURL(url)
       end
 
       def update_manager
