@@ -26,90 +26,230 @@ const EXTENSION_ORDER = {
   better_ruby_console: 4
 };
 
-const CATEGORY_BY_EXTENSION_ID = {
-  indoor3d: 'SeoulSpace',
-  rm_helper: 'SeoulSpace',
-  seoul_space_verify: 'SeoulSpace',
-  tag_helper: 'SeoulSpace',
-  better_ruby_console: 'Dev'
-};
-
 const categoryOpenState = {};
 
-function currentHtml(row) {
-  if (row.status === 'not_installed') {
-    return `<span class="current-not-installed">Not Installed</span>`;
+const INSTALLATION_STATE = Object.freeze({
+  NOT_INSTALLED: 'NOT_INSTALLED',
+  INSTALLED: 'INSTALLED',
+  UPDATE_AVAILABLE: 'UPDATE_AVAILABLE'
+});
+
+const RUNTIME_STATE = Object.freeze({
+  NOT_LOADED: 'NOT_LOADED',
+  LOADED: 'LOADED',
+  RESTART_REQUIRED: 'RESTART_REQUIRED'
+});
+
+const STARTUP_STATE = Object.freeze({
+  ON: 'LOAD_ON_START_ON',
+  OFF: 'LOAD_ON_START_OFF'
+});
+
+const PRIMARY_ACTION = Object.freeze({
+  INSTALL: 'INSTALL',
+  UPDATE: 'UPDATE',
+  RESTART: 'RESTART',
+  LOAD: 'LOAD'
+});
+
+const MANAGEMENT_ACTION = Object.freeze({
+  DELETE: 'DELETE'
+});
+
+function deriveExtensionUiState(extension) {
+  const installed = extension.installed === true && extension.status !== 'not_installed';
+  const currentVersion = installed ? (extension.local_version || null) : null;
+  const latestVersion = extension.version || null;
+  const versionsDiffer = !currentVersion || !latestVersion || currentVersion !== latestVersion;
+  const updateAvailable = installed && extension.status === 'update_available' && versionsDiffer;
+  const managed = extension.install_location === 'managed';
+
+  const installationState = !installed
+    ? INSTALLATION_STATE.NOT_INSTALLED
+    : (updateAvailable ? INSTALLATION_STATE.UPDATE_AVAILABLE : INSTALLATION_STATE.INSTALLED);
+
+  let runtimeState = null;
+  if (installed) {
+    if (extension.load_state === 'restart_required') {
+      runtimeState = RUNTIME_STATE.RESTART_REQUIRED;
+    } else if (extension.load_state === 'loaded') {
+      runtimeState = RUNTIME_STATE.LOADED;
+    } else {
+      runtimeState = RUNTIME_STATE.NOT_LOADED;
+    }
   }
 
-  if (row.status === 'up_to_date') {
-    return `<span class="current-latest">Latest</span>`;
-  }
+  const startupState = installed && managed
+    ? (extension.autoload ? STARTUP_STATE.ON : STARTUP_STATE.OFF)
+    : null;
 
-  return escapeHtml(row.local_version || 'Unknown');
-}
+  let statusLabel;
+  let statusKey;
+  let primaryAction = null;
 
-function distributionLabel(distribution) {
-  switch (distribution) {
-    case 'active':     return 'Active';
-    case 'preview':    return 'Preview';
-    case 'deprecated': return 'Deprecated';
-    case 'disabled':   return 'Disabled';
-    default:           return 'Unknown';
-  }
-}
-
-function actionHtml(row) {
-  const id = escapeHtml(row.id);
-  const distribution = row.distribution || 'active';
-  let buttons = '';
-
-  if (distribution === 'disabled') {
-    buttons = '<button disabled>Disabled</button>';
-  } else if (row.status === 'not_installed') {
-    buttons = `<button class="btn-primary" onclick="installExtension('${id}', '${distribution}', 'install')">Install</button>`;
-  } else if (row.status === 'update_available') {
-    buttons = `
-      <button class="btn-primary" onclick="installExtension('${id}', '${distribution}', 'update')">Update</button>
-      <button class="btn-danger" onclick="uninstallExtension('${id}')">Delete</button>
-    `;
+  if (installationState === INSTALLATION_STATE.NOT_INSTALLED) {
+    statusLabel = 'Not installed';
+    statusKey = 'not-installed';
+    primaryAction = PRIMARY_ACTION.INSTALL;
+  } else if (runtimeState === RUNTIME_STATE.RESTART_REQUIRED) {
+    statusLabel = 'Restart required';
+    statusKey = 'restart-required';
+    primaryAction = PRIMARY_ACTION.RESTART;
+  } else if (installationState === INSTALLATION_STATE.UPDATE_AVAILABLE) {
+    statusLabel = 'Update available';
+    statusKey = 'update-available';
+    primaryAction = PRIMARY_ACTION.UPDATE;
+  } else if (runtimeState === RUNTIME_STATE.LOADED) {
+    statusLabel = 'Running';
+    statusKey = 'running';
   } else {
-    buttons = `<button class="btn-danger" onclick="uninstallExtension('${id}')">Delete</button>`;
+    statusLabel = 'Installed';
+    statusKey = 'installed';
   }
 
-  return `<span class="action-buttons">${buttons}</span>`;
+  if (
+    managed &&
+    installationState === INSTALLATION_STATE.INSTALLED &&
+    runtimeState === RUNTIME_STATE.NOT_LOADED
+  ) {
+    primaryAction = PRIMARY_ACTION.LOAD;
+  }
+
+  const versionPrimaryLabel = installationState === INSTALLATION_STATE.UPDATE_AVAILABLE
+    ? `${currentVersion || '-'} → ${latestVersion || '-'}`
+    : (currentVersion || latestVersion || '-');
+
+  const versionSecondaryLabel = installationState === INSTALLATION_STATE.NOT_INSTALLED
+    ? 'Available'
+    : installationState === INSTALLATION_STATE.UPDATE_AVAILABLE
+      ? 'Update available'
+      : 'Latest';
+
+  const statePrimaryLabel = installationState === INSTALLATION_STATE.INSTALLED &&
+    runtimeState === RUNTIME_STATE.NOT_LOADED
+    ? 'Not loaded'
+    : statusLabel;
+
+  const managementActions = installed && managed && extension.distribution !== 'disabled'
+    ? [MANAGEMENT_ACTION.DELETE]
+    : [];
+
+  return {
+    installationState,
+    runtimeState,
+    startupState,
+    currentVersion,
+    latestVersion,
+    statusLabel,
+    statusKey,
+    versionPrimaryLabel,
+    versionSecondaryLabel,
+    statePrimaryLabel,
+    primaryAction,
+    managementActions,
+    primaryActionDisabled: extension.distribution === 'disabled',
+    canToggleStartup: installed && managed
+  };
+}
+
+function versionHtml(uiState) {
+  return `
+    <div class="version-primary">${escapeHtml(uiState.versionPrimaryLabel)}</div>
+    <div class="version-secondary">${escapeHtml(uiState.versionSecondaryLabel)}</div>
+  `;
+}
+
+function autoloadToggleHtml(row, uiState) {
+  if (!uiState.canToggleStartup || !uiState.startupState) return '';
+
+  const id = escapeHtml(row.id);
+  const checked = uiState.startupState === STARTUP_STATE.ON ? 'checked' : '';
+
+  return `
+    <label class="autoload-switch" title="Load automatically">
+      <input
+        type="checkbox"
+        aria-label="Load automatically"
+        onchange="setExtensionAutoload('${id}', this.checked)"
+        ${checked}
+      >
+      <span class="autoload-track"></span>
+    </label>
+  `;
+}
+
+function stateBadgeHtml(uiState) {
+  return `<span class="badge ${uiState.statusKey}">${escapeHtml(uiState.statePrimaryLabel)}</span>`;
+}
+
+function primaryActionHtml(row, uiState) {
+  if (!uiState.primaryAction) return '';
+
+  const id = escapeHtml(row.id);
+  const distribution = row.distribution;
+  const disabled = uiState.primaryActionDisabled ? 'disabled' : '';
+
+  switch (uiState.primaryAction) {
+    case PRIMARY_ACTION.INSTALL:
+      return `<button class="btn-primary btn-action-icon" title="Install" aria-label="Install" onclick="installExtension('${id}', '${distribution}', 'install')" ${disabled}><span aria-hidden="true">📥</span></button>`;
+    case PRIMARY_ACTION.UPDATE:
+      return `<button class="btn-primary" title="Update" aria-label="Update" onclick="installExtension('${id}', '${distribution}', 'update')" ${disabled}>Update</button>`;
+    case PRIMARY_ACTION.RESTART:
+      return `<button class="btn-primary" title="Restart" aria-label="Restart" onclick="requestRestart('${id}')">Restart</button>`;
+    case PRIMARY_ACTION.LOAD:
+      return `<button class="btn-primary btn-load btn-action-icon" title="Load" aria-label="Load" onclick="loadExtension('${id}')"><span aria-hidden="true">▶️</span></button>`;
+    default:
+      return '';
+  }
+}
+
+function managementActionHtml(row, uiState) {
+  const id = escapeHtml(row.id);
+  return uiState.managementActions.map((action) => {
+    if (action === MANAGEMENT_ACTION.DELETE) {
+      return `<button class="btn-danger btn-action-icon" title="Delete" aria-label="Delete" onclick="uninstallExtension('${id}')"><span aria-hidden="true">🗑️</span></button>`;
+    }
+    return '';
+  }).join('');
+}
+
+function actionHtml(row, uiState) {
+  const primary = primaryActionHtml(row, uiState);
+  const management = managementActionHtml(row, uiState);
+
+  if (!primary && !management) return '<span class="empty-value">-</span>';
+
+  return `
+    <span class="action-buttons">
+      ${primary ? `<span class="primary-actions">${primary}</span>` : ''}
+      ${management ? `<span class="management-actions">${management}</span>` : ''}
+    </span>
+  `;
 }
 
 function rowHtml(row) {
-  const id           = escapeHtml(row.id);
+  const uiState      = deriveExtensionUiState(row);
   const name         = escapeHtml(row.name);
-  const latest       = escapeHtml(row.version);
-  const distribution = row.distribution || 'active';
-  const statusKey    = escapeHtml(distribution);
-  const statusText   = escapeHtml(distributionLabel(distribution));
   const desc         = escapeHtml(row.description || '설명이 없습니다.');
 
   return `
     <tr class="ext-main">
-      <td class="col-name" title="${name}">${name}</td>
-      <td class="col-current">${currentHtml(row)}</td>
-      <td class="col-version">${latest}</td>
-      <td class="col-status"><span class="badge ${statusKey}">${statusText}</span></td>
-      <td class="col-action">${actionHtml(row)}</td>
-      <td class="col-info">
-        <button class="btn-ghost btn-info" onclick="openInfo('${id}')">Info</button>
-      </td>
-    </tr>
-
-    <tr class="ext-description">
-      <td colspan="6">
+      <td class="col-autoload-control">${autoloadToggleHtml(row, uiState)}</td>
+      <td class="col-extension" title="${name}">
+        <div class="extension-title-row">
+          <span class="extension-name">${name}</span>
+          ${stateBadgeHtml(uiState)}
+        </div>
         <div class="description-text">${desc}</div>
       </td>
+      <td class="col-version">${versionHtml(uiState)}</td>
+      <td class="col-action">${actionHtml(row, uiState)}</td>
     </tr>
   `;
 }
 
 function categoryFor(row) {
-  return row.category || CATEGORY_BY_EXTENSION_ID[row.id] || 'Etc';
+  return row.category;
 }
 
 function categoryKey(category) {
@@ -169,7 +309,7 @@ function categoryHtml(group) {
 
   return `
     <tr class="category-row${openClass}" data-category="${safeKey}">
-      <td colspan="6">
+      <td colspan="4">
         <button
           class="category-toggle${openClass}"
           aria-expanded="${group.open}"
@@ -183,8 +323,7 @@ function categoryHtml(group) {
     </tr>
     ${group.items.map((row) => {
       return rowHtml(row)
-        .replaceAll('class="ext-main"', `class="ext-main category-item${rowClass}" data-category="${safeKey}"`)
-        .replaceAll('class="ext-description"', `class="ext-description category-item${rowClass}" data-category="${safeKey}"`);
+        .replaceAll('class="ext-main"', `class="ext-main category-item${rowClass}" data-category="${safeKey}"`);
     }).join('')}
   `;
 }
@@ -215,8 +354,6 @@ window.renderExtensions = function(rows) {
   const tbody = document.getElementById('extensionRows');
   tbody.innerHTML = groupedRows(rows).map(categoryHtml).join('');
 
-  const count = document.getElementById('headerCount');
-  if (count) count.textContent = rows.length + ' extensions';
 };
 
 window.setManagerVersion = function(version) {
@@ -243,7 +380,7 @@ function installExtension(id, distribution, mode) {
   }
 
   if (isUpdate) {
-    message += '\n\n업데이트는 SketchUp 재시작 후 완전히 반영됩니다.';
+    message += '\n\n업데이트 후 표시되는 State 안내에 따라 변경 사항을 적용할 수 있습니다.';
   }
 
   showConfirmModal(title, message, type, function() {
@@ -251,6 +388,22 @@ function installExtension(id, distribution, mode) {
   }, {
     okText: isUpdate ? 'Update' : 'Install'
   });
+}
+
+function setExtensionAutoload(id, enabled) {
+  sketchup.set_extension_autoload(id, enabled);
+}
+
+function loadExtension(id) {
+  sketchup.load_extension(id);
+}
+
+function requestRestart(id) {
+  showModal(
+    'Restart required',
+    id + '\n\nSketchUp을 종료한 뒤 다시 실행하면 변경 사항이 반영됩니다.',
+    'warning'
+  );
 }
 
 function uninstallExtension(id) {
@@ -267,12 +420,8 @@ function uninstallExtension(id) {
   );
 }
 
-function openInfo(id) {
-  sketchup.open_info(id);
-}
-
-function openDeveloperPage() {
-  sketchup.open_developer_page();
+function openUserManual() {
+  sketchup.open_user_manual();
 }
 
 function copyDeveloperEmail() {

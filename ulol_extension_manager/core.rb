@@ -159,14 +159,21 @@ module ULOL
         end
         SeoulSpaceToolbar.register(:manager, order: 60, items: [@command])
 
-        unless @update_check_scheduled
-          ::UI.start_timer(1.0, false) do
-            ManagerDialog.show_if_update_available
-          end
-          @update_check_scheduled = true
-        end
+        unless @manager_initialization_scheduled
+          ::UI.start_timer(0.5, false) do
+            UpdateService.initialize_managed_extensions
 
-        @ui_registered = true
+            if UpdateService.migration_restart_required?
+              ::UI.messagebox(
+                "SeoulSpace Extension의 설치 위치가 변경되었습니다.\n" \
+                "변경 사항을 정상적으로 적용하려면 SketchUp을 재시작해 주세요."
+              )
+            else
+              ManagerDialog.show_if_update_available
+            end
+          end
+          @manager_initialization_scheduled = true
+        end
       end
     end
   end

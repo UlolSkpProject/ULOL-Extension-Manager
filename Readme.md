@@ -88,18 +88,33 @@ SeoulSpace-Extension-Manager는 이 문제를 해소하기 위해 설계됨.
 
 ## 사용법 — 팀원
 
-| 상태 | Current 컬럼 | Action 컬럼 |
-|---|---|---|
-| 미설치 | `Not Installed` (빨간색) | **Install** |
-| 업데이트 가능 | 현재 버전 표시 | **Update** + **Delete** |
-| 최신 | `Latest` (파란색) | **Delete** |
-| Disabled | — | 버튼 비활성화 |
+| 상태 | Current 컬럼 | Runtime 컬럼 | Action 컬럼 |
+|---|---|---|---|
+| 미설치 | `Not Installed` (빨간색) | — | **Install** |
+| 기존 Plugins 설치 | 현재 버전 표시 | — | **Migrate** + **Delete** |
+| 업데이트 가능 | 현재 버전 표시 | **Load** / **Reload** | **Update** + **Delete** |
+| 최신 | `Latest` (파란색) | **Load** / **Reload** | **Delete** |
+| Disabled | — | — | 버튼 비활성화 |
 
 1. SketchUp 시작 — 업데이트 가능 항목이 있으면 Manager 자동 팝업
 2. 또는 툴바 아이콘 / Extensions 메뉴로 수동 실행
 3. 목록에서 원하는 Extension의 Action 버튼 클릭
 4. 확인 모달에서 최종 확인
-5. **설치·업데이트·삭제 후 SketchUp 재시작** 필요 (완전 반영)
+5. 설치 후 **Load**로 즉시 실행하거나 **Load On Start**를 켜서 다음 SketchUp 시작 시 자동 실행
+6. 업데이트는 **Reload**로 반영할 수 있으며, 실행 중인 Extension 삭제 또는 기존 Plugins 설치의 마이그레이션은 SketchUp 재시작 시 완전히 반영
+
+### Extension 설치 위치
+
+Manager가 관리하는 Extension은 SketchUp 기본 RBZ 설치 API를 사용하지 않고 다음 전용 폴더에 압축 해제됨.
+
+```ruby
+plugins_dir = Sketchup.find_support_file('Plugins')
+managed_root = File.join(plugins_dir, 'SeoulSpaceTools')
+```
+
+각 Extension은 충돌 없는 설치·업데이트·삭제를 위해 `SeoulSpaceTools/<extension_id>/` 아래에 분리하여 저장됨. Manager 자체는 SketchUp 시작 시 Manager를 불러올 루트 로더가 필요하므로 기존 Plugins 위치에서 자체 업데이트됨.
+
+Manager 로드 0.5초 후 manifest 목록과 기존 Plugins 루트 설치를 대조함. 기존 Extension은 전용 폴더로 복사한 뒤 루트 로더를 제거하고, 실행 중인 기존 소스는 현재 세션 동안 유지했다가 다음 SketchUp 시작 시 정리함. 이 마이그레이션 확인이 끝난 후 자동 로드와 업데이트 확인을 시작함.
 
 ### 행 상세 펼치기
 
@@ -259,7 +274,7 @@ ulol_extension_manager/
 
 **1. 관심사 분리**
 
-- `UpdateService`: 네트워크(manifest fetch, rbz 다운로드), 파일시스템(설치·삭제), 버전 비교. SketchUp UI API 호출 없음.
+- `UpdateService`: 네트워크(manifest fetch, rbz 다운로드), RBZ 압축 해제, 파일시스템(설치·삭제), Load/Reload와 버전 비교.
 - `ManagerDialog`: HtmlDialog 생명주기와 Ruby ↔ JS 콜백 연결만 담당. 비즈니스 로직은 `UpdateService`에 위임.
 - `core.rb`: SketchUp 메뉴·툴바 등록, 시작 타이머. 최소한의 진입점 역할.
 
@@ -273,19 +288,24 @@ Gem::Version.new(remote_version) > Gem::Version.new(local_version)
 
 **3. 설치된 버전 탐지**
 
-`Sketchup.extensions`를 순회하여 `ext.name == remote['name']`으로 매칭함. Extension ID가 아닌 **name** 기준임에 유의.
+전용 설치 폴더의 `.seoul_space_extension.json`을 기준으로 설치 여부와 버전을 판별함. 시작 시 기존 Plugins 위치의 Extension은 `Sketchup.extensions`의 **name**과 실제 `extension_path`를 확인한 뒤 자동으로 마이그레이션함.
 
 ```ruby
-installed = ::Sketchup.extensions.find { |ext| ext.name == remote['name'] }
-local_version = installed&.version
+metadata_path = File.join(
+  Sketchup.find_support_file('Plugins'),
+  'SeoulSpaceTools',
+  extension_id,
+  '.seoul_space_extension.json'
+)
 ```
 
 **4. 시작 시 자동 감지**
 
-`core.rb`에서 SketchUp 로딩 완료 후 1초 타이머로 업데이트 감지를 지연 실행함. SketchUp 초기화 중 네트워크 요청 충돌 방지.
+`core.rb`에서 Manager 로드 완료 후 0.5초 타이머로 기존 설치 마이그레이션을 먼저 수행함. 마이그레이션과 이전 파일 정리가 끝난 뒤 Load On Start 항목을 로드하고 업데이트를 확인함.
 
 ```ruby
-::UI.start_timer(1.0, false) do
+::UI.start_timer(0.5, false) do
+  UpdateService.initialize_managed_extensions
   ManagerDialog.show_if_update_available
 end
 ```

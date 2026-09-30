@@ -5,16 +5,20 @@ require 'json'
 module ULOL
   module ExtensionManager
     class ManagerDialog
-      WIDTH = 720
-      HEIGHT = 480
+      WIDTH = 740
+      HEIGHT = 520
+      USER_MANUAL_URL = 'https://drive.google.com/file/d/1aEq-pHI8jUMbexL0T6ApfUUWXkRKF7xi/view?usp=drivesdk'.freeze
 
       class << self
         def show
           return if instance.visible?
+
+          UpdateService.initialize_managed_extensions
           instance.show_dialog
         end
 
         def show_if_update_available
+          UpdateService.initialize_managed_extensions
           instance.show_if_update_available
         rescue StandardError => e
           warn "[SeoulSpace-Extension-Manager] Auto update check failed: #{e.class}: #{e.message}"
@@ -69,6 +73,8 @@ module ULOL
           resizable: true,
           width: WIDTH,
           height: HEIGHT,
+          min_width: WIDTH,
+          max_width: WIDTH,
           style: ::UI::HtmlDialog::STYLE_DIALOG
         )
 
@@ -94,19 +100,16 @@ module ULOL
           uninstall_extension(extension_id)
         end
 
-        @dialog.add_action_callback('open_info') do |_ctx, extension_id|
-          open_info(extension_id)
+        @dialog.add_action_callback('set_extension_autoload') do |_ctx, extension_id, enabled|
+          set_extension_autoload(extension_id, enabled)
         end
 
-        @dialog.add_action_callback('open_developer_page') do |_|
-          url = UpdateService.manager_remote&.[]('release_note').to_s.strip
+        @dialog.add_action_callback('load_extension') do |_ctx, extension_id|
+          run_extension(extension_id)
+        end
 
-          if url.empty?
-            show_modal('Developer Notes', 'Developer Notes URL을 찾을 수 없습니다.', 'warning')
-            next
-          end
-
-          ::UI.openURL(url)
+        @dialog.add_action_callback('open_user_manual') do |_|
+          ::UI.openURL(USER_MANUAL_URL)
         end
 
         @dialog.add_action_callback('update_manager') do |_ctx|
@@ -122,9 +125,9 @@ module ULOL
         push_rows
 
         if mode == 'update'
-          show_modal('업데이트 완료', "#{id}\n\nSketchUp을 재시작해야 정상 반영됩니다.", 'warning')
+          show_modal('업데이트 완료', "#{id}\n\nExtension 상태를 확인해 변경 사항을 적용하세요.", 'success')
         else
-          show_modal('설치 완료', id, 'success')
+          show_modal('설치 완료', "#{id}\n\nAction 열의 Load 버튼으로 실행하거나 자동 로드를 설정할 수 있습니다.", 'success')
         end
       rescue StandardError => e
         show_modal('설치/업데이트 실패', "#{id}\n\n#{e.class}\n#{e.message}", 'error')
@@ -141,22 +144,24 @@ module ULOL
         show_modal('삭제 실패', "#{extension_id}\n\n#{e.class}\n#{e.message}\n\n#{e.backtrace&.first}", 'error')
       end
 
-      def open_info(extension_id)
-        row = @rows.find { |item| item['id'] == extension_id }
+      def set_extension_autoload(extension_id, enabled)
+        UpdateService.set_autoload(extension_id, enabled)
+        refresh_rows
+        push_rows
+      rescue StandardError => e
+        show_modal('Load automatically 설정 실패', "#{extension_id}\n\n#{e.class}\n#{e.message}", 'error')
+      end
 
-        unless row
-          show_modal('Info', "Info를 찾을 수 없습니다.\n\n#{extension_id}", 'warning')
-          return
-        end
+      def run_extension(extension_id)
+        UpdateService.load_extension(extension_id)
 
-        url = row['release_note'].to_s.strip
-
-        if url.empty?
-          show_modal('Info', "Info를 찾을 수 없습니다.\n\n#{extension_id}", 'warning')
-          return
-        end
-
-        ::UI.openURL(url)
+        refresh_rows
+        push_rows
+        show_modal('Load 완료', extension_id, 'success')
+      rescue StandardError, ScriptError => e
+        refresh_rows
+        push_rows
+        show_modal('Extension 실행 실패', "#{extension_id}\n\n#{e.class}\n#{e.message}", 'error')
       end
 
       def update_manager
