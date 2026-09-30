@@ -70,6 +70,7 @@ function deriveExtensionUiState(extension) {
   const latestVersion = extension.version || null;
   const versionsDiffer = !currentVersion || !latestVersion || currentVersion !== latestVersion;
   const updateAvailable = installed && extension.status === 'update_available' && versionsDiffer;
+  const managed = extension.install_location === 'managed';
 
   const installationState = !installed
     ? INSTALLATION_STATE.NOT_INSTALLED
@@ -86,7 +87,7 @@ function deriveExtensionUiState(extension) {
     }
   }
 
-  const startupState = installed
+  const startupState = installed && managed
     ? (extension.autoload ? STARTUP_STATE.ON : STARTUP_STATE.OFF)
     : null;
 
@@ -114,7 +115,6 @@ function deriveExtensionUiState(extension) {
     statusKey = 'installed';
   }
 
-  const managed = extension.install_location === 'managed';
   if (
     managed &&
     installationState === INSTALLATION_STATE.INSTALLED &&
@@ -156,7 +156,7 @@ function deriveExtensionUiState(extension) {
     primaryAction,
     managementActions,
     primaryActionDisabled: extension.distribution === 'disabled',
-    canToggleStartup: installed
+    canToggleStartup: installed && managed
   };
 }
 
