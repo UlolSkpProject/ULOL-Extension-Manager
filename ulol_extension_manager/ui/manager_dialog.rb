@@ -7,6 +7,7 @@ module ULOL
     class ManagerDialog
       WIDTH = 740
       HEIGHT = 520
+      USER_MANUAL_URL = 'https://drive.google.com/file/d/1aEq-pHI8jUMbexL0T6ApfUUWXkRKF7xi/view?usp=drivesdk'.freeze
 
       class << self
         def show
@@ -111,15 +112,8 @@ module ULOL
           run_extension(extension_id, :reload)
         end
 
-        @dialog.add_action_callback('open_developer_page') do |_|
-          url = UpdateService.manager_remote&.[]('release_note').to_s.strip
-
-          if url.empty?
-            show_modal('Developer Notes', 'Developer Notes URL을 찾을 수 없습니다.', 'warning')
-            next
-          end
-
-          ::UI.openURL(url)
+        @dialog.add_action_callback('open_user_manual') do |_|
+          ::UI.openURL(USER_MANUAL_URL)
         end
 
         @dialog.add_action_callback('update_manager') do |_ctx|
