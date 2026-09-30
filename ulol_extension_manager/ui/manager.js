@@ -130,7 +130,7 @@ function deriveExtensionUiState(extension) {
     ? 'Not loaded'
     : statusLabel;
 
-  const managementActions = installed && extension.distribution !== 'disabled'
+  const managementActions = installed && managed && extension.distribution !== 'disabled'
     ? [MANAGEMENT_ACTION.DELETE]
     : [];
 
