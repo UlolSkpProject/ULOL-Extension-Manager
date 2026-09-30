@@ -5,16 +5,19 @@ require 'json'
 module ULOL
   module ExtensionManager
     class ManagerDialog
-      WIDTH = 720
-      HEIGHT = 480
+      WIDTH = 980
+      HEIGHT = 520
 
       class << self
         def show
           return if instance.visible?
+
+          UpdateService.initialize_managed_extensions
           instance.show_dialog
         end
 
         def show_if_update_available
+          UpdateService.initialize_managed_extensions
           instance.show_if_update_available
         rescue StandardError => e
           warn "[SeoulSpace-Extension-Manager] Auto update check failed: #{e.class}: #{e.message}"
@@ -94,6 +97,18 @@ module ULOL
           uninstall_extension(extension_id)
         end
 
+        @dialog.add_action_callback('set_extension_autoload') do |_ctx, extension_id, enabled|
+          set_extension_autoload(extension_id, enabled)
+        end
+
+        @dialog.add_action_callback('load_extension') do |_ctx, extension_id|
+          run_extension(extension_id, :load)
+        end
+
+        @dialog.add_action_callback('reload_extension') do |_ctx, extension_id|
+          run_extension(extension_id, :reload)
+        end
+
         @dialog.add_action_callback('open_info') do |_ctx, extension_id|
           open_info(extension_id)
         end
@@ -121,10 +136,12 @@ module ULOL
         refresh_rows
         push_rows
 
-        if mode == 'update'
-          show_modal('업데이트 완료', "#{id}\n\nSketchUp을 재시작해야 정상 반영됩니다.", 'warning')
+        if mode == 'migrate'
+          show_modal('마이그레이션 완료', "#{id}\n\nSketchUp을 재시작하면 SeoulSpaceTools에서 자동으로 로드됩니다.", 'warning')
+        elsif mode == 'update'
+          show_modal('업데이트 완료', "#{id}\n\nRuntime 열의 Reload 또는 Load 버튼으로 새 버전을 실행할 수 있습니다.", 'success')
         else
-          show_modal('설치 완료', id, 'success')
+          show_modal('설치 완료', "#{id}\n\nRuntime 열의 Load 버튼으로 실행하거나 Load On Start를 켜세요.", 'success')
         end
       rescue StandardError => e
         show_modal('설치/업데이트 실패', "#{id}\n\n#{e.class}\n#{e.message}", 'error')
@@ -139,6 +156,32 @@ module ULOL
         show_modal('삭제 완료', message, 'warning')
       rescue StandardError => e
         show_modal('삭제 실패', "#{extension_id}\n\n#{e.class}\n#{e.message}\n\n#{e.backtrace&.first}", 'error')
+      end
+
+      def set_extension_autoload(extension_id, enabled)
+        UpdateService.set_autoload(extension_id, enabled)
+        refresh_rows
+        push_rows
+      rescue StandardError => e
+        show_modal('Load On Start 설정 실패', "#{extension_id}\n\n#{e.class}\n#{e.message}", 'error')
+      end
+
+      def run_extension(extension_id, action)
+        if action == :reload
+          UpdateService.reload_extension(extension_id)
+          title = 'Reload 완료'
+        else
+          UpdateService.load_extension(extension_id)
+          title = 'Load 완료'
+        end
+
+        refresh_rows
+        push_rows
+        show_modal(title, extension_id, 'success')
+      rescue StandardError, ScriptError => e
+        refresh_rows
+        push_rows
+        show_modal('Extension 실행 실패', "#{extension_id}\n\n#{e.class}\n#{e.message}", 'error')
       end
 
       def open_info(extension_id)

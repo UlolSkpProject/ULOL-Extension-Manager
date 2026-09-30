@@ -159,11 +159,12 @@ module ULOL
         end
         SeoulSpaceToolbar.register(:manager, order: 60, items: [@command])
 
-        unless @update_check_scheduled
-          ::UI.start_timer(1.0, false) do
+        unless @manager_initialization_scheduled
+          ::UI.start_timer(0.5, false) do
+            UpdateService.initialize_managed_extensions
             ManagerDialog.show_if_update_available
           end
-          @update_check_scheduled = true
+          @manager_initialization_scheduled = true
         end
 
         @ui_registered = true

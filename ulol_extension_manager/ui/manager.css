@@ -213,20 +213,39 @@ tbody::-webkit-scrollbar-thumb:hover {
 
 thead th:nth-child(1),
 tr.ext-main td:nth-child(1) {
-  width: 28%;
+  width: 23%;
 }
 
 thead th:nth-child(2),
 thead th:nth-child(3),
-thead th:nth-child(4),
-thead th:nth-child(5),
-thead th:nth-child(6),
 tr.ext-main td:nth-child(2),
-tr.ext-main td:nth-child(3),
-tr.ext-main td:nth-child(4),
-tr.ext-main td:nth-child(5),
+tr.ext-main td:nth-child(3) {
+  width: 9%;
+}
+
+thead th:nth-child(4),
+tr.ext-main td:nth-child(4) {
+  width: 10%;
+}
+
+thead th:nth-child(5),
+tr.ext-main td:nth-child(5) {
+  width: 12%;
+}
+
+thead th:nth-child(6),
 tr.ext-main td:nth-child(6) {
-  width: 14.4%;
+  width: 11%;
+}
+
+thead th:nth-child(7),
+tr.ext-main td:nth-child(7) {
+  width: 21%;
+}
+
+thead th:nth-child(8),
+tr.ext-main td:nth-child(8) {
+  width: 5%;
 }
 
 td {
@@ -255,6 +274,8 @@ td.col-version {
 td.col-current,
 td.col-version,
 td.col-status,
+td.col-autoload,
+td.col-runtime,
 td.col-action,
 td.col-info {
   text-align: center;
@@ -502,6 +523,72 @@ button:disabled:hover {
 
 td.col-action {
   overflow: visible;
+}
+
+td.col-autoload,
+td.col-runtime {
+  overflow: visible;
+}
+
+.autoload-switch {
+  position: relative;
+  display: inline-block;
+  width: 34px;
+  height: 18px;
+  vertical-align: middle;
+}
+
+.autoload-switch input {
+  width: 0;
+  height: 0;
+  opacity: 0;
+}
+
+.autoload-track {
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface-raised);
+  cursor: pointer;
+  transition: background 0.12s, border-color 0.12s, opacity 0.12s;
+}
+
+.autoload-track::before {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--muted);
+  content: "";
+  transition: transform 0.12s, background 0.12s;
+}
+
+.autoload-switch input:checked + .autoload-track {
+  border-color: var(--primary-border);
+  background: var(--primary-soft);
+}
+
+.autoload-switch input:checked + .autoload-track::before {
+  background: var(--primary);
+  transform: translateX(16px);
+}
+
+.autoload-switch input:disabled + .autoload-track {
+  cursor: default;
+  opacity: 0.35;
+}
+
+.btn-runtime {
+  min-width: 58px;
+}
+
+.btn-runtime.loaded {
+  border-color: rgba(62, 188, 113, 0.38);
+  color: var(--success);
+  background: var(--success-soft);
 }
 
 .action-buttons {

@@ -48,6 +48,10 @@ function currentHtml(row) {
   return escapeHtml(row.local_version || 'Unknown');
 }
 
+function isInstalled(row) {
+  return row.installed === true && row.status !== 'not_installed';
+}
+
 function distributionLabel(distribution) {
   switch (distribution) {
     case 'active':     return 'Active';
@@ -67,6 +71,11 @@ function actionHtml(row) {
     buttons = '<button disabled>Disabled</button>';
   } else if (row.status === 'not_installed') {
     buttons = `<button class="btn-primary" onclick="installExtension('${id}', '${distribution}', 'install')">Install</button>`;
+  } else if (row.status === 'migration_available') {
+    buttons = `
+      <button class="btn-primary" onclick="installExtension('${id}', '${distribution}', 'migrate')">Migrate</button>
+      <button class="btn-danger" onclick="uninstallExtension('${id}')">Delete</button>
+    `;
   } else if (row.status === 'update_available') {
     buttons = `
       <button class="btn-primary" onclick="installExtension('${id}', '${distribution}', 'update')">Update</button>
@@ -77,6 +86,44 @@ function actionHtml(row) {
   }
 
   return `<span class="action-buttons">${buttons}</span>`;
+}
+
+function autoloadHtml(row) {
+  const id = escapeHtml(row.id);
+  const disabled = isInstalled(row) && row.install_location === 'managed' ? '' : 'disabled';
+  const checked = row.autoload ? 'checked' : '';
+
+  return `
+    <label class="autoload-switch" title="Load automatically when SketchUp starts">
+      <input
+        type="checkbox"
+        onchange="setExtensionAutoload('${id}', this.checked)"
+        ${checked}
+        ${disabled}
+      >
+      <span class="autoload-track"></span>
+    </label>
+  `;
+}
+
+function runtimeHtml(row) {
+  if (!isInstalled(row) || row.install_location !== 'managed') {
+    return '<button class="btn-ghost btn-runtime" disabled>—</button>';
+  }
+
+  const id = escapeHtml(row.id);
+  const state = row.load_state || 'unloaded';
+
+  if (state === 'restart_required') {
+    return '<button class="btn-ghost btn-runtime" disabled>Restart</button>';
+  }
+
+  if (state === 'loaded') {
+    return `<button class="btn-ghost btn-runtime loaded" onclick="runExtension('${id}', 'reload')">Reload</button>`;
+  }
+
+  const label = state === 'error' ? 'Retry Load' : 'Load';
+  return `<button class="btn-ghost btn-runtime" onclick="runExtension('${id}', 'load')">${label}</button>`;
 }
 
 function rowHtml(row) {
@@ -94,6 +141,8 @@ function rowHtml(row) {
       <td class="col-current">${currentHtml(row)}</td>
       <td class="col-version">${latest}</td>
       <td class="col-status"><span class="badge ${statusKey}">${statusText}</span></td>
+      <td class="col-autoload">${autoloadHtml(row)}</td>
+      <td class="col-runtime">${runtimeHtml(row)}</td>
       <td class="col-action">${actionHtml(row)}</td>
       <td class="col-info">
         <button class="btn-ghost btn-info" onclick="openInfo('${id}')">Info</button>
@@ -101,7 +150,7 @@ function rowHtml(row) {
     </tr>
 
     <tr class="ext-description">
-      <td colspan="6">
+      <td colspan="8">
         <div class="description-text">${desc}</div>
       </td>
     </tr>
@@ -169,7 +218,7 @@ function categoryHtml(group) {
 
   return `
     <tr class="category-row${openClass}" data-category="${safeKey}">
-      <td colspan="6">
+      <td colspan="8">
         <button
           class="category-toggle${openClass}"
           aria-expanded="${group.open}"
@@ -227,9 +276,10 @@ window.setManagerVersion = function(version) {
 /* -- SketchUp callbacks ------------------------ */
 function installExtension(id, distribution, mode) {
   const isUpdate = mode === 'update';
+  const isMigration = mode === 'migrate';
 
-  let title = isUpdate ? 'Update Extension' : 'Install Extension';
-  let message = id + (isUpdate ? ' 업데이트를 진행할까요?' : ' 설치를 진행할까요?');
+  let title = isUpdate ? 'Update Extension' : (isMigration ? 'Migrate Extension' : 'Install Extension');
+  let message = id + (isUpdate ? ' 업데이트를 진행할까요?' : (isMigration ? ' SeoulSpaceTools 폴더로 이동할까요?' : ' 설치를 진행할까요?'));
   let type = 'info';
 
   if (distribution === 'preview') {
@@ -243,14 +293,28 @@ function installExtension(id, distribution, mode) {
   }
 
   if (isUpdate) {
-    message += '\n\n업데이트는 SketchUp 재시작 후 완전히 반영됩니다.';
+    message += '\n\n설치 후 Runtime 열의 Reload 또는 Load 버튼으로 반영할 수 있습니다.';
+  } else if (isMigration) {
+    message += '\n\n마이그레이션은 SketchUp 재시작 후 완전히 반영됩니다.';
   }
 
   showConfirmModal(title, message, type, function() {
     sketchup.install_extension(id, mode);
   }, {
-    okText: isUpdate ? 'Update' : 'Install'
+    okText: isUpdate ? 'Update' : (isMigration ? 'Migrate' : 'Install')
   });
+}
+
+function setExtensionAutoload(id, enabled) {
+  sketchup.set_extension_autoload(id, enabled);
+}
+
+function runExtension(id, action) {
+  if (action === 'reload') {
+    sketchup.reload_extension(id);
+  } else {
+    sketchup.load_extension(id);
+  }
 }
 
 function uninstallExtension(id) {
