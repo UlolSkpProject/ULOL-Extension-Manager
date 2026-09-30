@@ -36,116 +36,214 @@ const CATEGORY_BY_EXTENSION_ID = {
 
 const categoryOpenState = {};
 
-function currentHtml(row) {
-  if (row.status === 'not_installed') {
-    return `<span class="current-not-installed">Not Installed</span>`;
+const INSTALLATION_STATE = Object.freeze({
+  NOT_INSTALLED: 'NOT_INSTALLED',
+  INSTALLED: 'INSTALLED',
+  UPDATE_AVAILABLE: 'UPDATE_AVAILABLE'
+});
+
+const RUNTIME_STATE = Object.freeze({
+  NOT_LOADED: 'NOT_LOADED',
+  LOADED: 'LOADED',
+  RESTART_REQUIRED: 'RESTART_REQUIRED'
+});
+
+const STARTUP_STATE = Object.freeze({
+  ON: 'LOAD_ON_START_ON',
+  OFF: 'LOAD_ON_START_OFF'
+});
+
+const PRIMARY_ACTION = Object.freeze({
+  INSTALL: 'INSTALL',
+  UPDATE: 'UPDATE',
+  RESTART: 'RESTART'
+});
+
+function deriveExtensionUiState(extension) {
+  const installed = extension.installed === true && extension.status !== 'not_installed';
+  const currentVersion = installed ? (extension.local_version || null) : null;
+  const latestVersion = extension.version || null;
+  const versionsDiffer = !currentVersion || !latestVersion || currentVersion !== latestVersion;
+  const updateAvailable = installed && extension.status === 'update_available' && versionsDiffer;
+
+  const installationState = !installed
+    ? INSTALLATION_STATE.NOT_INSTALLED
+    : (updateAvailable ? INSTALLATION_STATE.UPDATE_AVAILABLE : INSTALLATION_STATE.INSTALLED);
+
+  let runtimeState = null;
+  if (installed) {
+    if (extension.load_state === 'restart_required') {
+      runtimeState = RUNTIME_STATE.RESTART_REQUIRED;
+    } else if (extension.load_state === 'loaded') {
+      runtimeState = RUNTIME_STATE.LOADED;
+    } else {
+      runtimeState = RUNTIME_STATE.NOT_LOADED;
+    }
   }
 
-  if (row.status === 'up_to_date') {
-    return `<span class="current-latest">Latest</span>`;
-  }
+  const startupState = installed
+    ? (extension.autoload ? STARTUP_STATE.ON : STARTUP_STATE.OFF)
+    : null;
 
-  return escapeHtml(row.local_version || 'Unknown');
-}
+  let statusLabel;
+  let statusKey;
+  let primaryAction = null;
 
-function isInstalled(row) {
-  return row.installed === true && row.status !== 'not_installed';
-}
-
-function distributionLabel(distribution) {
-  switch (distribution) {
-    case 'active':     return 'Active';
-    case 'preview':    return 'Preview';
-    case 'deprecated': return 'Deprecated';
-    case 'disabled':   return 'Disabled';
-    default:           return 'Unknown';
-  }
-}
-
-function actionHtml(row) {
-  const id = escapeHtml(row.id);
-  const distribution = row.distribution || 'active';
-  let buttons = '';
-
-  if (distribution === 'disabled') {
-    buttons = '<button disabled>Disabled</button>';
-  } else if (row.status === 'not_installed') {
-    buttons = `<button class="btn-primary" onclick="installExtension('${id}', '${distribution}', 'install')">Install</button>`;
-  } else if (row.status === 'migration_available') {
-    buttons = `
-      <button class="btn-primary" onclick="installExtension('${id}', '${distribution}', 'migrate')">Migrate</button>
-      <button class="btn-danger" onclick="uninstallExtension('${id}')">Delete</button>
-    `;
-  } else if (row.status === 'update_available') {
-    buttons = `
-      <button class="btn-primary" onclick="installExtension('${id}', '${distribution}', 'update')">Update</button>
-      <button class="btn-danger" onclick="uninstallExtension('${id}')">Delete</button>
-    `;
+  if (installationState === INSTALLATION_STATE.NOT_INSTALLED) {
+    statusLabel = 'Not installed';
+    statusKey = 'not-installed';
+    primaryAction = PRIMARY_ACTION.INSTALL;
+  } else if (runtimeState === RUNTIME_STATE.RESTART_REQUIRED) {
+    statusLabel = 'Restart required';
+    statusKey = 'restart-required';
+    primaryAction = PRIMARY_ACTION.RESTART;
+  } else if (installationState === INSTALLATION_STATE.UPDATE_AVAILABLE) {
+    statusLabel = 'Update available';
+    statusKey = 'update-available';
+    primaryAction = PRIMARY_ACTION.UPDATE;
+  } else if (runtimeState === RUNTIME_STATE.LOADED) {
+    statusLabel = 'Running';
+    statusKey = 'running';
   } else {
-    buttons = `<button class="btn-danger" onclick="uninstallExtension('${id}')">Delete</button>`;
+    statusLabel = 'Installed';
+    statusKey = 'installed';
   }
 
-  return `<span class="action-buttons">${buttons}</span>`;
+  const runtimeLabel = runtimeState === RUNTIME_STATE.LOADED
+    ? 'Running'
+    : runtimeState === RUNTIME_STATE.RESTART_REQUIRED
+      ? 'Restart required'
+      : runtimeState === RUNTIME_STATE.NOT_LOADED
+        ? 'Not loaded'
+        : '-';
+
+  let runtimeAction = null;
+  const managed = extension.install_location === 'managed';
+  if (
+    managed &&
+    installationState === INSTALLATION_STATE.INSTALLED &&
+    runtimeState !== RUNTIME_STATE.RESTART_REQUIRED
+  ) {
+    runtimeAction = runtimeState === RUNTIME_STATE.LOADED ? 'RELOAD' : 'LOAD';
+  }
+
+  return {
+    installationState,
+    runtimeState,
+    startupState,
+    currentVersion,
+    latestVersion,
+    statusLabel,
+    statusKey,
+    runtimeLabel,
+    primaryAction,
+    runtimeAction,
+    primaryActionDisabled: extension.distribution === 'disabled',
+    canToggleStartup: installed,
+    canUninstall: installed && extension.distribution !== 'disabled',
+    canShowInfo: true
+  };
 }
 
-function autoloadHtml(row) {
+window.deriveExtensionUiState = deriveExtensionUiState;
+
+function currentVersionHtml(uiState) {
+  return escapeHtml(uiState.currentVersion || '-');
+}
+
+function statusHtml(uiState) {
+  return `<span class="badge ${uiState.statusKey}">${escapeHtml(uiState.statusLabel)}</span>`;
+}
+
+function autoloadHtml(row, uiState) {
+  if (!uiState.canToggleStartup || !uiState.startupState) {
+    return '<span class="empty-value">-</span>';
+  }
+
   const id = escapeHtml(row.id);
-  const disabled = isInstalled(row) && row.install_location === 'managed' ? '' : 'disabled';
-  const checked = row.autoload ? 'checked' : '';
+  const checked = uiState.startupState === STARTUP_STATE.ON ? 'checked' : '';
 
   return `
     <label class="autoload-switch" title="Load automatically when SketchUp starts">
-      <input
-        type="checkbox"
-        onchange="setExtensionAutoload('${id}', this.checked)"
-        ${checked}
-        ${disabled}
-      >
+      <input type="checkbox" onchange="setExtensionAutoload('${id}', this.checked)" ${checked}>
       <span class="autoload-track"></span>
     </label>
   `;
 }
 
-function runtimeHtml(row) {
-  if (!isInstalled(row) || row.install_location !== 'managed') {
-    return '<button class="btn-ghost btn-runtime" disabled>—</button>';
-  }
+function runtimeHtml(uiState) {
+  const stateClass = uiState.runtimeState ? uiState.runtimeState.toLowerCase().replaceAll('_', '-') : 'none';
+  return `<span class="runtime-state ${stateClass}">${escapeHtml(uiState.runtimeLabel)}</span>`;
+}
+
+function primaryActionHtml(row, uiState) {
+  if (!uiState.primaryAction) return '';
 
   const id = escapeHtml(row.id);
-  const state = row.load_state || 'unloaded';
+  const distribution = row.distribution || 'active';
+  const disabled = uiState.primaryActionDisabled ? 'disabled' : '';
 
-  if (state === 'restart_required') {
-    return '<button class="btn-ghost btn-runtime" disabled>Restart</button>';
+  switch (uiState.primaryAction) {
+    case PRIMARY_ACTION.INSTALL:
+      return `<button class="btn-primary" onclick="installExtension('${id}', '${distribution}', 'install')" ${disabled}>Install</button>`;
+    case PRIMARY_ACTION.UPDATE:
+      return `<button class="btn-primary" onclick="installExtension('${id}', '${distribution}', 'update')" ${disabled}>Update</button>`;
+    case PRIMARY_ACTION.RESTART:
+      return `<button class="btn-primary" onclick="requestRestart('${id}')">Restart</button>`;
+    default:
+      return '';
+  }
+}
+
+function secondaryActionHtml(row, uiState) {
+  const id = escapeHtml(row.id);
+  const actions = [];
+
+  if (uiState.runtimeAction === 'LOAD') {
+    actions.push(`<button class="btn-ghost" onclick="runExtension('${id}', 'load')">Load</button>`);
+  } else if (uiState.runtimeAction === 'RELOAD') {
+    actions.push(`<button class="btn-ghost" onclick="runExtension('${id}', 'reload')">Reload</button>`);
   }
 
-  if (state === 'loaded') {
-    return `<button class="btn-ghost btn-runtime loaded" onclick="runExtension('${id}', 'reload')">Reload</button>`;
+  if (uiState.canUninstall) {
+    actions.push(`<button class="btn-danger" onclick="uninstallExtension('${id}')">Delete</button>`);
   }
 
-  const label = state === 'error' ? 'Retry Load' : 'Load';
-  return `<button class="btn-ghost btn-runtime" onclick="runExtension('${id}', 'load')">${label}</button>`;
+  return actions.join('');
+}
+
+function actionHtml(row, uiState) {
+  const primary = primaryActionHtml(row, uiState);
+  const secondary = secondaryActionHtml(row, uiState);
+
+  if (!primary && !secondary) return '<span class="empty-value">-</span>';
+
+  return `
+    <span class="action-buttons">
+      ${primary ? `<span class="primary-actions">${primary}</span>` : ''}
+      ${secondary ? `<span class="secondary-actions">${secondary}</span>` : ''}
+    </span>
+  `;
 }
 
 function rowHtml(row) {
+  const uiState      = deriveExtensionUiState(row);
   const id           = escapeHtml(row.id);
   const name         = escapeHtml(row.name);
-  const latest       = escapeHtml(row.version);
-  const distribution = row.distribution || 'active';
-  const statusKey    = escapeHtml(distribution);
-  const statusText   = escapeHtml(distributionLabel(distribution));
+  const latest       = escapeHtml(uiState.latestVersion || '-');
   const desc         = escapeHtml(row.description || '설명이 없습니다.');
 
   return `
     <tr class="ext-main">
       <td class="col-name" title="${name}">${name}</td>
-      <td class="col-current">${currentHtml(row)}</td>
+      <td class="col-current">${currentVersionHtml(uiState)}</td>
       <td class="col-version">${latest}</td>
-      <td class="col-status"><span class="badge ${statusKey}">${statusText}</span></td>
-      <td class="col-autoload">${autoloadHtml(row)}</td>
-      <td class="col-runtime">${runtimeHtml(row)}</td>
-      <td class="col-action">${actionHtml(row)}</td>
+      <td class="col-status">${statusHtml(uiState)}</td>
+      <td class="col-autoload">${autoloadHtml(row, uiState)}</td>
+      <td class="col-runtime">${runtimeHtml(uiState)}</td>
+      <td class="col-action">${actionHtml(row, uiState)}</td>
       <td class="col-info">
-        <button class="btn-ghost btn-info" onclick="openInfo('${id}')">Info</button>
+        ${uiState.canShowInfo ? `<button class="btn-ghost btn-info" onclick="openInfo('${id}')">Info</button>` : '-'}
       </td>
     </tr>
 
@@ -315,6 +413,14 @@ function runExtension(id, action) {
   } else {
     sketchup.load_extension(id);
   }
+}
+
+function requestRestart(id) {
+  showModal(
+    'Restart required',
+    id + '\n\nSketchUp을 종료한 뒤 다시 실행하면 변경 사항이 반영됩니다.',
+    'warning'
+  );
 }
 
 function uninstallExtension(id) {

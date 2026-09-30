@@ -125,7 +125,7 @@ module ULOL
             'installed' => !metadata.nil? || !!legacy,
             'install_location' => metadata ? 'managed' : (legacy ? 'legacy' : nil),
             'load_state' => runtime_state(remote, registered, metadata),
-            'autoload' => autoload_enabled?(remote['id']),
+            'autoload' => startup_enabled?(remote['id'], registered, metadata),
             'visibility' => remote.fetch('visibility', 'visible'),
             'distribution' => remote.fetch('distribution', 'active'),
             'category' => extension_category(remote)
@@ -599,7 +599,10 @@ module ULOL
       def runtime_state(remote, registered, metadata)
         explicit = @load_states[remote['id']]
         return explicit if explicit
-        return 'unloaded' unless metadata
+
+        unless metadata
+          return registered&.loaded? ? 'loaded' : 'unloaded'
+        end
 
         if registered && registered.loaded? && managed_registered_extension?(registered)
           'loaded'
@@ -608,6 +611,14 @@ module ULOL
         end
       end
       private_class_method :runtime_state
+
+      def startup_enabled?(extension_id, registered, metadata)
+        return autoload_enabled?(extension_id) if metadata
+        return false unless registered
+
+        registered.respond_to?(:load_on_start?) && registered.load_on_start?
+      end
+      private_class_method :startup_enabled?
 
       def registered_extension(name, managed: nil)
         matches = ::Sketchup.extensions.select { |ext| ext.name == name }
