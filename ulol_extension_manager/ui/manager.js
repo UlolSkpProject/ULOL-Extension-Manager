@@ -26,14 +26,6 @@ const EXTENSION_ORDER = {
   better_ruby_console: 4
 };
 
-const CATEGORY_BY_EXTENSION_ID = {
-  indoor3d: 'SeoulSpace',
-  rm_helper: 'SeoulSpace',
-  seoul_space_verify: 'SeoulSpace',
-  tag_helper: 'SeoulSpace',
-  better_ruby_console: 'Dev'
-};
-
 const categoryOpenState = {};
 
 const INSTALLATION_STATE = Object.freeze({
@@ -160,8 +152,6 @@ function deriveExtensionUiState(extension) {
   };
 }
 
-window.deriveExtensionUiState = deriveExtensionUiState;
-
 function versionHtml(uiState) {
   return `
     <div class="version-primary">${escapeHtml(uiState.versionPrimaryLabel)}</div>
@@ -196,7 +186,7 @@ function primaryActionHtml(row, uiState) {
   if (!uiState.primaryAction) return '';
 
   const id = escapeHtml(row.id);
-  const distribution = row.distribution || 'active';
+  const distribution = row.distribution;
   const disabled = uiState.primaryActionDisabled ? 'disabled' : '';
 
   switch (uiState.primaryAction) {
@@ -259,7 +249,7 @@ function rowHtml(row) {
 }
 
 function categoryFor(row) {
-  return row.category || CATEGORY_BY_EXTENSION_ID[row.id] || 'Etc';
+  return row.category;
 }
 
 function categoryKey(category) {
@@ -364,8 +354,6 @@ window.renderExtensions = function(rows) {
   const tbody = document.getElementById('extensionRows');
   tbody.innerHTML = groupedRows(rows).map(categoryHtml).join('');
 
-  const count = document.getElementById('headerCount');
-  if (count) count.textContent = rows.length + ' extensions';
 };
 
 window.setManagerVersion = function(version) {
@@ -376,10 +364,9 @@ window.setManagerVersion = function(version) {
 /* -- SketchUp callbacks ------------------------ */
 function installExtension(id, distribution, mode) {
   const isUpdate = mode === 'update';
-  const isMigration = mode === 'migrate';
 
-  let title = isUpdate ? 'Update Extension' : (isMigration ? 'Migrate Extension' : 'Install Extension');
-  let message = id + (isUpdate ? ' 업데이트를 진행할까요?' : (isMigration ? ' SeoulSpaceTools 폴더로 이동할까요?' : ' 설치를 진행할까요?'));
+  let title = isUpdate ? 'Update Extension' : 'Install Extension';
+  let message = id + (isUpdate ? ' 업데이트를 진행할까요?' : ' 설치를 진행할까요?');
   let type = 'info';
 
   if (distribution === 'preview') {
@@ -394,14 +381,12 @@ function installExtension(id, distribution, mode) {
 
   if (isUpdate) {
     message += '\n\n업데이트 후 표시되는 State 안내에 따라 변경 사항을 적용할 수 있습니다.';
-  } else if (isMigration) {
-    message += '\n\n마이그레이션은 SketchUp 재시작 후 완전히 반영됩니다.';
   }
 
   showConfirmModal(title, message, type, function() {
     sketchup.install_extension(id, mode);
   }, {
-    okText: isUpdate ? 'Update' : (isMigration ? 'Migrate' : 'Install')
+    okText: isUpdate ? 'Update' : 'Install'
   });
 }
 
