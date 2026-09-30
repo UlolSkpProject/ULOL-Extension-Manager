@@ -435,8 +435,8 @@ function uninstallExtension(id) {
   );
 }
 
-function openDeveloperPage() {
-  sketchup.open_developer_page();
+function openUserManual() {
+  sketchup.open_user_manual();
 }
 
 function copyDeveloperEmail() {
