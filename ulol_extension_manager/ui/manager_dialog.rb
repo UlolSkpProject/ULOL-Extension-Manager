@@ -105,11 +105,7 @@ module ULOL
         end
 
         @dialog.add_action_callback('load_extension') do |_ctx, extension_id|
-          run_extension(extension_id, :load)
-        end
-
-        @dialog.add_action_callback('reload_extension') do |_ctx, extension_id|
-          run_extension(extension_id, :reload)
+          run_extension(extension_id)
         end
 
         @dialog.add_action_callback('open_user_manual') do |_|
@@ -128,9 +124,7 @@ module ULOL
         refresh_rows
         push_rows
 
-        if mode == 'migrate'
-          show_modal('마이그레이션 완료', "#{id}\n\nSketchUp을 재시작하면 SeoulSpaceTools에서 자동으로 로드됩니다.", 'warning')
-        elsif mode == 'update'
+        if mode == 'update'
           show_modal('업데이트 완료', "#{id}\n\nExtension 상태를 확인해 변경 사항을 적용하세요.", 'success')
         else
           show_modal('설치 완료', "#{id}\n\nAction 열의 Load 버튼으로 실행하거나 자동 로드를 설정할 수 있습니다.", 'success')
@@ -158,18 +152,12 @@ module ULOL
         show_modal('Load automatically 설정 실패', "#{extension_id}\n\n#{e.class}\n#{e.message}", 'error')
       end
 
-      def run_extension(extension_id, action)
-        if action == :reload
-          UpdateService.reload_extension(extension_id)
-          title = 'Reload 완료'
-        else
-          UpdateService.load_extension(extension_id)
-          title = 'Load 완료'
-        end
+      def run_extension(extension_id)
+        UpdateService.load_extension(extension_id)
 
         refresh_rows
         push_rows
-        show_modal(title, extension_id, 'success')
+        show_modal('Load 완료', extension_id, 'success')
       rescue StandardError, ScriptError => e
         refresh_rows
         push_rows
