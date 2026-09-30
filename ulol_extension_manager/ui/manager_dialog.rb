@@ -121,15 +121,23 @@ module ULOL
 
       def install_extension(id, mode)
         UpdateService.install_extension(id)
-        refresh_rows
-        push_rows
 
         if mode == 'update'
+          refresh_rows
+          push_rows
           show_modal('업데이트 완료', "#{id}\n\nExtension 상태를 확인해 변경 사항을 적용하세요.", 'success')
-        else
-          show_modal('설치 완료', "#{id}\n\nAction 열의 Load 버튼으로 실행하거나 자동 로드를 설정할 수 있습니다.", 'success')
+          return
         end
-      rescue StandardError => e
+
+        UpdateService.set_autoload(id, true)
+        UpdateService.load_extension(id)
+
+        refresh_rows
+        push_rows
+        show_modal('설치 완료', "#{id}\n\n자동 로드가 활성화되었고 Extension을 실행했습니다.", 'success')
+      rescue StandardError, ScriptError => e
+        refresh_rows
+        push_rows
         show_modal('설치/업데이트 실패', "#{id}\n\n#{e.class}\n#{e.message}", 'error')
       end
 
