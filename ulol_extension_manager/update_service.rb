@@ -114,7 +114,25 @@ module ULOL
         File.join(plugins_dir, MANAGED_FOLDER_NAME)
       end
 
-      def ensure_manager_install_metadata(current_version)
+      def manager_self_update_supported?(remote = nil)
+        source_dir =
+          if remote
+            validated_relative_path(remote['source_dir'], 'source_dir', single_component: true)
+          else
+            File.basename(__dir__)
+          end
+
+        current_source = File.expand_path(__dir__)
+        expected_source = File.expand_path(File.join(plugins_dir, source_dir))
+
+        normalize_path(current_source) == normalize_path(expected_source)
+      rescue StandardError, ScriptError
+        false
+      end
+
+      def ensure_manager_install_metadata(current_version, remote = nil)
+        return nil unless manager_self_update_supported?(remote)
+
         metadata = manager_metadata
         return metadata if metadata && metadata['version'].to_s == current_version.to_s
 
@@ -135,9 +153,11 @@ module ULOL
       end
 
       def auto_update_manager_if_needed(current_version, remotes)
-        metadata = ensure_manager_install_metadata(current_version)
         remote = manager_remote(remotes)
         return false unless remote
+        return false unless manager_self_update_supported?(remote)
+
+        metadata = ensure_manager_install_metadata(current_version, remote)
         return false unless same_version_auto_update_available?(remote, metadata)
 
         install_extension(MANAGER_EXTENSION_ID, remote: remote)
@@ -744,12 +764,17 @@ module ULOL
       def managed_registered_extension?(extension)
         path = File.expand_path(extension.extension_path.to_s)
         root = File.expand_path(managed_root)
-        normalized_path = path.tr('\\', '/').downcase
-        normalized_root = root.tr('\\', '/').downcase.sub(%r{/+\z}, '')
+        normalized_path = normalize_path(path)
+        normalized_root = normalize_path(root).sub(%r{/+\z}, '')
         normalized_path.start_with?("#{normalized_root}/")
       rescue StandardError
         false
       end
+
+      def normalize_path(path)
+        File.expand_path(path.to_s).tr('\\', '/').downcase.sub(%r{/+\z}, '')
+      end
+      private_class_method :normalize_path
       private_class_method :managed_registered_extension?
 
       def legacy_install?(remote)
