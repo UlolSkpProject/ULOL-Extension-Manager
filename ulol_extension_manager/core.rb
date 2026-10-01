@@ -180,7 +180,7 @@ module ULOL
             "SeoulSpace Extension의 설치 위치가 변경되었습니다.\n" \
             "변경 사항을 정상적으로 적용하려면 SketchUp을 재시작해 주세요."
           )
-        else
+        elsif remotes
           ManagerDialog.show_if_update_available
         end
       rescue StandardError, ScriptError => e
