@@ -13,31 +13,45 @@ module ULOL
     module UpdateService
       module_function
 
-      MANAGER_EXTENSION_ID = 'ulol_extension_manager'.freeze
-      MANIFEST_URL = 'https://ulolskpproject.github.io/ULOL-Extension-Repository/manifest.json'.freeze
-      MANAGED_FOLDER_NAME = 'SeoulSpaceTools'.freeze
-      METADATA_FILENAME = '.seoul_space_extension.json'.freeze
-      PREFERENCE_KEY = 'SeoulSpace_ExtensionManager'.freeze
-      HIDDEN_EXTENSION_IDS = [
-        MANAGER_EXTENSION_ID,
-        'ulol_tray'
-      ].freeze
-      DEFAULT_CATEGORY = 'Etc'.freeze
-      CATEGORY_BY_EXTENSION_ID = {
-        'indoor3d' => 'SeoulSpace',
-        'rm_helper' => 'SeoulSpace',
-        'seoul_space_verify' => 'SeoulSpace',
-        'tag_helper' => 'SeoulSpace',
-        'better_ruby_console' => 'Dev'
-      }.freeze
+      set_constant = lambda do |name, value|
+        remove_const(name) if const_defined?(name, false)
+        const_set(name, value)
+      end
+
+      set_constant.call(:MANAGER_EXTENSION_ID, 'ulol_extension_manager'.freeze)
+      set_constant.call(
+        :MANIFEST_URL,
+        'https://ulolskpproject.github.io/ULOL-Extension-Repository/manifest.json'.freeze
+      )
+      set_constant.call(:MANAGED_FOLDER_NAME, 'SeoulSpaceTools'.freeze)
+      set_constant.call(:METADATA_FILENAME, '.seoul_space_extension.json'.freeze)
+      set_constant.call(:PREFERENCE_KEY, 'SeoulSpace_ExtensionManager'.freeze)
+      set_constant.call(
+        :HIDDEN_EXTENSION_IDS,
+        [
+          MANAGER_EXTENSION_ID,
+          'ulol_tray'
+        ].freeze
+      )
+      set_constant.call(:DEFAULT_CATEGORY, 'Etc'.freeze)
+      set_constant.call(
+        :CATEGORY_BY_EXTENSION_ID,
+        {
+          'indoor3d' => 'SeoulSpace',
+          'rm_helper' => 'SeoulSpace',
+          'seoul_space_verify' => 'SeoulSpace',
+          'tag_helper' => 'SeoulSpace',
+          'better_ruby_console' => 'Dev'
+        }.freeze
+      )
 
       @load_states = {}
       @initialized = false
       @initializing = false
       @migration_restart_required = false
 
-      def manager_remote
-        manifest_extensions.find { |ext| ext['id'] == MANAGER_EXTENSION_ID }
+      def manager_remote(remotes = nil)
+        (remotes || manifest_extensions).find { |ext| ext['id'] == MANAGER_EXTENSION_ID }
       end
 
       def manager_update_status(current_version)
@@ -69,8 +83,15 @@ module ULOL
         extensions
       end
 
-      def visible_extensions
-        manifest_extensions.select do |ext|
+      def try_manifest_extensions
+        manifest_extensions
+      rescue StandardError, ScriptError => e
+        warn "[SeoulSpace-Extension-Manager] Remote manifest unavailable: #{e.class}: #{e.message}"
+        nil
+      end
+
+      def visible_extensions(remotes = nil)
+        (remotes || manifest_extensions).select do |ext|
           !HIDDEN_EXTENSION_IDS.include?(ext['id']) &&
             ext.fetch('visibility', 'visible') != 'hidden'
         end
@@ -85,6 +106,36 @@ module ULOL
 
       def managed_root
         File.join(plugins_dir, MANAGED_FOLDER_NAME)
+      end
+
+      def ensure_manager_install_metadata(current_version)
+        metadata = manager_metadata
+        return metadata if metadata && metadata['version'].to_s == current_version.to_s
+
+        source_dir = File.basename(__dir__)
+        metadata = {
+          'id' => MANAGER_EXTENSION_ID,
+          'name' => ULOL::ExtensionManager::EXTENSION_NAME,
+          'version' => current_version.to_s,
+          'loader' => "#{source_dir}.rb",
+          'source_dir' => source_dir,
+          'installed_at' => Time.now.utc.iso8601
+        }
+        save_metadata(__dir__, metadata)
+        metadata
+      end
+
+      def auto_update_manager_if_needed(current_version, remotes)
+        metadata = ensure_manager_install_metadata(current_version)
+        remote = manager_remote(remotes)
+        return false unless remote
+        return false unless same_version_auto_update_available?(remote, metadata)
+
+        install_extension(MANAGER_EXTENSION_ID, remote: remote)
+        true
+      rescue StandardError, ScriptError => e
+        warn "[SeoulSpace-Extension-Manager] Manager auto-update failed: #{e.class}: #{e.message}"
+        false
       end
 
       def build_status
@@ -128,15 +179,15 @@ module ULOL
         CATEGORY_BY_EXTENSION_ID.fetch(remote['id'], DEFAULT_CATEGORY)
       end
 
-      def find_remote_extension(extension_id)
-        remote = manifest_extensions.find { |ext| ext['id'] == extension_id }
+      def find_remote_extension(extension_id, remotes = nil)
+        remote = (remotes || manifest_extensions).find { |ext| ext['id'] == extension_id }
         raise "Extension not found: #{extension_id}" unless remote
 
         remote
       end
 
-      def install_extension(extension_id)
-        remote = find_remote_extension(extension_id)
+      def install_extension(extension_id, remote: nil)
+        remote ||= find_remote_extension(extension_id)
         download_url = remote['download_url']
         raise "download_url missing: #{extension_id}" if download_url.to_s.empty?
 
@@ -192,12 +243,18 @@ module ULOL
         @migration_restart_required == true
       end
 
-      def autoload_installed_extensions
+      def autoload_installed_extensions(remotes = nil)
+        remote_by_id = Array(remotes).each_with_object({}) do |remote, memo|
+          memo[remote['id']] = remote
+        end
+
         installed_metadata_records.each do |metadata|
           next unless autoload_enabled?(metadata['id'])
           next if @load_states[metadata['id']] == 'restart_required'
 
           begin
+            remote = remote_by_id[metadata['id']]
+            metadata = auto_update_managed_extension(metadata, remote) if remote
             load_installed_extension(metadata)
           rescue StandardError, ScriptError => e
             @load_states[metadata['id']] = 'error'
@@ -206,17 +263,19 @@ module ULOL
         end
       end
 
-      def initialize_managed_extensions
+      def initialize_managed_extensions(remotes: :fetch)
         return true if @initialized || @initializing
 
         @initializing = true
 
         begin
+          resolved_remotes = remotes == :fetch ? try_manifest_extensions : remotes
+          visible_remotes = resolved_remotes ? visible_extensions(resolved_remotes) : []
           migration_restart_required = false
           cleanup_restart_required = false
 
           begin
-            migration_restart_required = migrate_legacy_installs(visible_extensions)
+            migration_restart_required = migrate_legacy_installs(visible_remotes)
           rescue StandardError, ScriptError => e
             warn "[SeoulSpace-Extension-Manager] Legacy migration check failed: #{e.class}: #{e.message}"
           end
@@ -228,7 +287,7 @@ module ULOL
           end
 
           @migration_restart_required = migration_restart_required || cleanup_restart_required
-          autoload_installed_extensions
+          autoload_installed_extensions(resolved_remotes)
           true
         ensure
           @initialized = true
@@ -239,6 +298,12 @@ module ULOL
       def load_extension(extension_id)
         metadata = installed_metadata(extension_id)
         raise "Extension is not installed in #{MANAGED_FOLDER_NAME}: #{extension_id}" unless metadata
+
+        remotes = try_manifest_extensions
+        if remotes
+          remote = remotes.find { |item| item['id'] == extension_id }
+          metadata = auto_update_managed_extension(metadata, remote) if remote
+        end
 
         load_installed_extension(metadata)
       end
@@ -428,6 +493,7 @@ module ULOL
           installed_targets << target_loader
           FileUtils.mv(File.join(stage_dir, source_dir), target_source)
           installed_targets << target_source
+          write_metadata(target_source, remote)
           success = true
           true
         rescue StandardError, ScriptError
@@ -495,6 +561,61 @@ module ULOL
         warn "[SeoulSpace-Extension-Manager] Invalid installation metadata for #{extension_id}: #{e.message}"
         nil
       end
+
+      def manager_metadata
+        path = File.join(__dir__, METADATA_FILENAME)
+        return nil unless File.file?(path)
+
+        metadata = JSON.parse(File.read(path, encoding: 'UTF-8'))
+        return nil unless metadata['id'] == MANAGER_EXTENSION_ID
+
+        metadata
+      rescue JSON::ParserError => e
+        warn "[SeoulSpace-Extension-Manager] Invalid manager metadata: #{e.message}"
+        nil
+      end
+      private_class_method :manager_metadata
+
+      def same_version_auto_update_available?(remote, metadata)
+        return false unless metadata
+
+        remote_version = remote['version'].to_s
+        local_version = metadata['version'].to_s
+        return false if remote_version.empty? || local_version.empty?
+        return false unless Gem::Version.new(remote_version) == Gem::Version.new(local_version)
+
+        remote_updated_at = parse_timestamp(remote['rbz_updated_at'])
+        installed_at = parse_timestamp(metadata['installed_at'])
+        return false unless remote_updated_at && installed_at
+
+        remote_updated_at > installed_at
+      rescue ArgumentError => e
+        warn "[SeoulSpace-Extension-Manager] Invalid auto-update metadata for #{remote['id']}: #{e.message}"
+        false
+      end
+      private_class_method :same_version_auto_update_available?
+
+      def auto_update_managed_extension(metadata, remote)
+        return metadata unless remote
+        return metadata unless same_version_auto_update_available?(remote, metadata)
+
+        install_extension(metadata['id'], remote: remote)
+        installed_metadata(metadata['id']) || metadata
+      rescue StandardError, ScriptError => e
+        warn "[SeoulSpace-Extension-Manager] Auto-update failed for #{metadata['id']}: #{e.class}: #{e.message}"
+        metadata
+      end
+      private_class_method :auto_update_managed_extension
+
+      def parse_timestamp(value)
+        text = value.to_s.strip
+        return nil if text.empty?
+
+        Time.iso8601(text)
+      rescue ArgumentError
+        nil
+      end
+      private_class_method :parse_timestamp
 
       def installed_metadata_records
         root = managed_root
