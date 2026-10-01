@@ -11,23 +11,30 @@ module ULOL
     module ZipArchive
       module_function
 
-      EOCD_SIGNATURE = "PK\x05\x06".b
-      CENTRAL_SIGNATURE = "PK\x01\x02".b
-      LOCAL_SIGNATURE = "PK\x03\x04".b
-      MAX_ENTRIES = 10_000
-      MAX_FILE_SIZE = 256 * 1024 * 1024
-      MAX_TOTAL_SIZE = 512 * 1024 * 1024
+      set_constant = lambda do |name, value|
+        remove_const(name) if const_defined?(name, false)
+        const_set(name, value)
+      end
 
-      Entry = Struct.new(
-        :name,
-        :flags,
-        :method,
-        :crc32,
-        :compressed_size,
-        :uncompressed_size,
-        :external_attributes,
-        :local_offset,
-        keyword_init: true
+      set_constant.call(:EOCD_SIGNATURE, "PK\x05\x06".b.freeze)
+      set_constant.call(:CENTRAL_SIGNATURE, "PK\x01\x02".b.freeze)
+      set_constant.call(:LOCAL_SIGNATURE, "PK\x03\x04".b.freeze)
+      set_constant.call(:MAX_ENTRIES, 10_000)
+      set_constant.call(:MAX_FILE_SIZE, 256 * 1024 * 1024)
+      set_constant.call(:MAX_TOTAL_SIZE, 512 * 1024 * 1024)
+      set_constant.call(
+        :Entry,
+        Struct.new(
+          :name,
+          :flags,
+          :method,
+          :crc32,
+          :compressed_size,
+          :uncompressed_size,
+          :external_attributes,
+          :local_offset,
+          keyword_init: true
+        )
       )
 
       def extract(archive_path, destination)
