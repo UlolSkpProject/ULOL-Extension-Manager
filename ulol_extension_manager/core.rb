@@ -160,20 +160,41 @@ module ULOL
         SeoulSpaceToolbar.register(:manager, order: 60, items: [@command])
 
         unless @manager_initialization_scheduled
-          ::UI.start_timer(0.5, false) do
-            UpdateService.initialize_managed_extensions
-
-            if UpdateService.migration_restart_required?
-              ::UI.messagebox(
-                "SeoulSpace Extension의 설치 위치가 변경되었습니다.\n" \
-                "변경 사항을 정상적으로 적용하려면 SketchUp을 재시작해 주세요."
-              )
-            else
-              ManagerDialog.show_if_update_available
-            end
-          end
+          ::UI.start_timer(0.5, false) { initialize_extensions }
           @manager_initialization_scheduled = true
         end
+      end
+
+      def initialize_extensions
+        UpdateService.ensure_manager_install_metadata(EXTENSION_VERSION)
+        remotes = UpdateService.try_manifest_extensions
+
+        if remotes && UpdateService.auto_update_manager_if_needed(EXTENSION_VERSION, remotes)
+          return if reload_after_manager_update
+        end
+
+        UpdateService.initialize_managed_extensions(remotes: remotes)
+
+        if UpdateService.migration_restart_required?
+          ::UI.messagebox(
+            "SeoulSpace Extension의 설치 위치가 변경되었습니다.\n" \
+            "변경 사항을 정상적으로 적용하려면 SketchUp을 재시작해 주세요."
+          )
+        else
+          ManagerDialog.show_if_update_available
+        end
+      rescue StandardError, ScriptError => e
+        warn "[SeoulSpace-Extension-Manager] Initialization failed: #{e.class}: #{e.message}"
+      end
+
+      def reload_after_manager_update
+        loader_path = File.expand_path('../ulol_extension_manager.rb', __dir__)
+        Kernel.load(loader_path)
+        ULOL::ExtensionManager.reload_runtime!
+        true
+      rescue StandardError, ScriptError => e
+        warn "[SeoulSpace-Extension-Manager] Runtime reload failed: #{e.class}: #{e.message}"
+        false
       end
     end
   end
