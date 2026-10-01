@@ -25,6 +25,8 @@ module ULOL
       )
       set_constant.call(:MANAGED_FOLDER_NAME, 'SeoulSpaceTools'.freeze)
       set_constant.call(:METADATA_FILENAME, '.seoul_space_extension.json'.freeze)
+      set_constant.call(:MANIFEST_OPEN_TIMEOUT, 3)
+      set_constant.call(:MANIFEST_READ_TIMEOUT, 5)
       set_constant.call(:PREFERENCE_KEY, 'SeoulSpace_ExtensionManager'.freeze)
       set_constant.call(
         :HIDDEN_EXTENSION_IDS,
@@ -70,7 +72,11 @@ module ULOL
       end
 
       def fetch_manifest
-        json_text = URI.open(MANIFEST_URL).read
+        json_text = URI.open(
+          MANIFEST_URL,
+          open_timeout: MANIFEST_OPEN_TIMEOUT,
+          read_timeout: MANIFEST_READ_TIMEOUT
+        ).read
         JSON.parse(json_text)
       end
 
@@ -535,6 +541,8 @@ module ULOL
           'source_dir' => remote['source_dir'],
           'installed_at' => Time.now.utc.iso8601
         }
+        remote_updated_at = remote['rbz_updated_at'].to_s.strip
+        metadata['rbz_updated_at'] = remote_updated_at unless remote_updated_at.empty?
         metadata['legacy_cleanup_pending'] = true if legacy_cleanup_pending
         save_metadata(stage_dir, metadata)
       end
@@ -588,10 +596,12 @@ module ULOL
         return false unless Gem::Version.new(remote_version) == Gem::Version.new(local_version)
 
         remote_updated_at = parse_timestamp(remote['rbz_updated_at'])
-        installed_at = parse_timestamp(metadata['installed_at'])
-        return false unless remote_updated_at && installed_at
+        local_reference_at =
+          parse_timestamp(metadata['rbz_updated_at']) ||
+          parse_timestamp(metadata['installed_at'])
+        return false unless remote_updated_at && local_reference_at
 
-        remote_updated_at > installed_at
+        remote_updated_at > local_reference_at
       rescue ArgumentError => e
         warn "[SeoulSpace-Extension-Manager] Invalid auto-update metadata for #{remote['id']}: #{e.message}"
         false
