@@ -296,7 +296,7 @@ module ULOL
           end
 
           @migration_restart_required = migration_restart_required || cleanup_restart_required
-          autoload_installed_extensions(resolved_remotes)
+          autoload_installed_extensions(visible_remotes)
           true
         ensure
           @initialized = true
