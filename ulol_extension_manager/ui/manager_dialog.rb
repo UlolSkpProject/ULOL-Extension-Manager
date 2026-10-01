@@ -5,9 +5,17 @@ require 'json'
 module ULOL
   module ExtensionManager
     class ManagerDialog
-      WIDTH = 740
-      HEIGHT = 520
-      USER_MANUAL_URL = 'https://drive.google.com/file/d/1aEq-pHI8jUMbexL0T6ApfUUWXkRKF7xi/view?usp=drivesdk'.freeze
+      set_constant = lambda do |name, value|
+        remove_const(name) if const_defined?(name, false)
+        const_set(name, value)
+      end
+
+      set_constant.call(:WIDTH, 740)
+      set_constant.call(:HEIGHT, 520)
+      set_constant.call(
+        :USER_MANUAL_URL,
+        'https://drive.google.com/file/d/1aEq-pHI8jUMbexL0T6ApfUUWXkRKF7xi/view?usp=drivesdk'.freeze
+      )
 
       class << self
         def show
