@@ -123,6 +123,9 @@ module ULOL
         }
         save_metadata(__dir__, metadata)
         metadata
+      rescue StandardError => e
+        warn "[SeoulSpace-Extension-Manager] Unable to persist manager metadata: #{e.class}: #{e.message}"
+        nil
       end
 
       def auto_update_manager_if_needed(current_version, remotes)
