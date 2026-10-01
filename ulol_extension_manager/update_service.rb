@@ -559,7 +559,10 @@ module ULOL
 
         Kernel.load(loader_path)
         registered = registered_extension(metadata['name'], managed: true)
-        raise "Extension did not register itself: #{metadata['name']}" unless registered
+        unless registered
+          raise "Extension did not register itself: #{metadata['name']}\n\n" \
+                'SketchUp을 재시작한 후 다시 시도해 주세요.'
+        end
 
         registered.check unless registered.loaded?
         raise "Extension did not load: #{metadata['name']}" unless registered.loaded?
