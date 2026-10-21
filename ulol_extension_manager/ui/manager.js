@@ -187,13 +187,14 @@ function primaryActionHtml(row, uiState) {
 
   const id = escapeHtml(row.id);
   const distribution = row.distribution;
+  const source = row.source || 'online';
   const disabled = uiState.primaryActionDisabled ? 'disabled' : '';
 
   switch (uiState.primaryAction) {
     case PRIMARY_ACTION.INSTALL:
-      return `<button class="btn-primary btn-action-icon" title="Install" aria-label="Install" onclick="installExtension('${id}', '${distribution}', 'install')" ${disabled}><span aria-hidden="true">📥</span></button>`;
+      return `<button class="btn-primary btn-action-icon" title="Install" aria-label="Install" onclick="installExtension('${id}', '${distribution}', 'install', '${source}')" ${disabled}><span aria-hidden="true">📥</span></button>`;
     case PRIMARY_ACTION.UPDATE:
-      return `<button class="btn-primary" title="Update" aria-label="Update" onclick="installExtension('${id}', '${distribution}', 'update')" ${disabled}>Update</button>`;
+      return `<button class="btn-primary" title="Update" aria-label="Update" onclick="installExtension('${id}', '${distribution}', 'update', '${source}')" ${disabled}>Update</button>`;
     case PRIMARY_ACTION.RESTART:
       return `<button class="btn-primary" title="Restart" aria-label="Restart" onclick="requestRestart('${id}')">Restart</button>`;
     case PRIMARY_ACTION.LOAD:
@@ -238,6 +239,7 @@ function rowHtml(row) {
       <td class="col-extension" title="${name}">
         <div class="extension-title-row">
           <span class="extension-name">${name}</span>
+          ${row.source === 'offline' ? '<span class="source-badge">Offline</span>' : ''}
           ${stateBadgeHtml(uiState)}
         </div>
         <div class="description-text">${desc}</div>
@@ -362,7 +364,7 @@ window.setManagerVersion = function(version) {
 };
 
 /* -- SketchUp callbacks ------------------------ */
-function installExtension(id, distribution, mode) {
+function installExtension(id, distribution, mode, source) {
   const isUpdate = mode === 'update';
 
   let title = isUpdate ? 'Update Extension' : 'Install Extension';
@@ -384,7 +386,7 @@ function installExtension(id, distribution, mode) {
   }
 
   showConfirmModal(title, message, type, function() {
-    sketchup.install_extension(id, mode);
+    sketchup.install_extension(id, mode, source || 'online');
   }, {
     okText: isUpdate ? 'Update' : 'Install'
   });
@@ -424,6 +426,36 @@ function openUserManual() {
   sketchup.open_user_manual();
 }
 
+function selectOfflineFolder() {
+  sketchup.select_offline_folder();
+}
+
+function setCatalogMode(mode) {
+  sketchup.set_catalog_mode(mode);
+}
+
+window.setCatalogModeState = function(mode, onlineAvailable) {
+  const control = document.getElementById('catalogModeControl');
+  const toggle = document.getElementById('catalogModeToggle');
+  const onlineLabel = document.getElementById('onlineModeLabel');
+  const offlineLabel = document.getElementById('offlineModeLabel');
+  const lock = document.getElementById('offlineModeLock');
+  if (!control || !toggle || !onlineLabel || !offlineLabel || !lock) return;
+
+  const offline = mode === 'offline';
+  const locked = onlineAvailable !== true;
+
+  toggle.checked = offline;
+  toggle.disabled = locked;
+  onlineLabel.classList.toggle('active', !offline);
+  offlineLabel.classList.toggle('active', offline);
+  control.classList.toggle('locked', locked);
+  lock.classList.toggle('hidden', !locked);
+  control.title = locked
+    ? 'Online repository unavailable. Offline mode is locked.'
+    : 'Switch between Online and Offline extension catalogs.';
+};
+
 function copyDeveloperEmail() {
   const email = 'jeffk0408@naver.com';
 
@@ -450,7 +482,12 @@ window.setManagerName = function(name) {
 
 window.setManagerUpdateStatus = function(status) {
   const button = document.getElementById('managerUpdateButton');
-  if (!button || !status || !status.update_available) return;
+  if (!button) return;
+
+  if (!status || !status.update_available) {
+    button.classList.add('hidden');
+    return;
+  }
 
   button.textContent = `Update Available v${status.latest_version}`;
   button.classList.remove('hidden');

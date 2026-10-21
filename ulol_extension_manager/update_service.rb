@@ -26,9 +26,14 @@ module ULOL
       set_constant.call(:MANIFEST_URL, "#{RAW_REPOSITORY_URL}/manifest.json".freeze)
       set_constant.call(:MANAGED_FOLDER_NAME, 'SeoulSpaceTools'.freeze)
       set_constant.call(:METADATA_FILENAME, '.seoul_space_extension.json'.freeze)
+      set_constant.call(:PACKAGE_METADATA_FILENAME, 'seoul_space_package.json'.freeze)
+      set_constant.call(:PACKAGE_SCHEMA_VERSION, 1)
+      set_constant.call(:MAX_PACKAGE_METADATA_SIZE, 64 * 1024)
       set_constant.call(:MANIFEST_OPEN_TIMEOUT, 3)
       set_constant.call(:MANIFEST_READ_TIMEOUT, 5)
       set_constant.call(:PREFERENCE_KEY, 'SeoulSpace_ExtensionManager'.freeze)
+      set_constant.call(:OFFLINE_FOLDER_PREFERENCE, 'offline_package_folder'.freeze)
+      set_constant.call(:CATALOG_MODE_PREFERENCE, 'catalog_mode'.freeze)
       set_constant.call(
         :HIDDEN_EXTENSION_IDS,
         [
@@ -172,8 +177,8 @@ module ULOL
         false
       end
 
-      def build_status
-        visible_extensions.map do |remote|
+      def build_status(remotes = nil)
+        (remotes || visible_extensions).map do |remote|
           metadata = installed_metadata(remote['id'])
           registered = registered_extension(remote['name'], managed: !metadata.nil?)
           legacy = metadata.nil? && registered
@@ -204,6 +209,104 @@ module ULOL
             'category' => extension_category(remote)
           )
         end
+      end
+
+      def build_offline_status
+        catalog = {}
+
+        offline_packages.each do |package|
+          catalog[package['id']] = package
+        end
+
+        installed_metadata_records.each do |metadata|
+          next if HIDDEN_EXTENSION_IDS.include?(metadata['id'])
+          next if catalog.key?(metadata['id'])
+
+          catalog[metadata['id']] = metadata.merge(
+            'source' => 'installed',
+            'description' => metadata.fetch('description', ''),
+            'distribution' => metadata.fetch('distribution', 'active'),
+            'visibility' => 'visible'
+          )
+        end
+
+        build_status(catalog.values)
+      end
+
+      def catalog_mode
+        value = ::Sketchup.read_default(PREFERENCE_KEY, CATALOG_MODE_PREFERENCE, 'online').to_s
+        %w[online offline].include?(value) ? value : 'online'
+      end
+
+      def set_catalog_mode(mode)
+        value = mode.to_s
+        raise ArgumentError, "Invalid catalog mode: #{mode}" unless %w[online offline].include?(value)
+
+        ::Sketchup.write_default(PREFERENCE_KEY, CATALOG_MODE_PREFERENCE, value)
+        value
+      end
+
+      def offline_folder
+        path = ::Sketchup.read_default(PREFERENCE_KEY, OFFLINE_FOLDER_PREFERENCE, '').to_s.strip
+        return nil if path.empty?
+
+        expanded = File.expand_path(path)
+        Dir.exist?(expanded) ? expanded : nil
+      end
+
+      def set_offline_folder(path)
+        expanded = File.expand_path(path.to_s)
+        raise ArgumentError, "Offline package folder not found: #{path}" unless Dir.exist?(expanded)
+
+        ::Sketchup.write_default(PREFERENCE_KEY, OFFLINE_FOLDER_PREFERENCE, expanded)
+        expanded
+      end
+
+      def scan_offline_packages(folder = offline_folder)
+        return [[], []] unless folder
+
+        expanded = File.expand_path(folder)
+        raise ArgumentError, "Offline package folder not found: #{folder}" unless Dir.exist?(expanded)
+
+        packages = []
+        errors = []
+
+        Dir.children(expanded).sort.each do |entry|
+          next unless entry.match?(/\.rbz\z/i)
+
+          archive_path = File.join(expanded, entry)
+          next unless File.file?(archive_path)
+
+          begin
+            package = read_offline_package(archive_path)
+            packages << package
+          rescue StandardError, ScriptError => e
+            errors << "#{entry}: #{e.message}"
+          end
+        end
+
+        packages.group_by { |package| package['id'] }.each do |extension_id, matches|
+          next if matches.length == 1
+
+          names = matches.map { |package| File.basename(package['archive_path']) }
+          errors << "Duplicate offline extension id #{extension_id}: #{names.join(', ')}"
+          packages -= matches
+        end
+
+        [packages, errors]
+      end
+
+      def offline_packages
+        packages, errors = scan_offline_packages
+        errors.each { |message| warn "[SeoulSpace-Extension-Manager] Offline package ignored: #{message}" }
+        packages
+      end
+
+      def install_offline_extension(extension_id)
+        package = offline_packages.find { |item| item['id'] == extension_id }
+        raise "Offline extension not found: #{extension_id}" unless package
+
+        install_managed_archive(package, package.fetch('archive_path'))
       end
 
       def extension_category(remote)
@@ -239,8 +342,9 @@ module ULOL
       end
 
       def uninstall_extension(extension_id)
-        remote = find_remote_extension(extension_id)
         raise 'The Extension Manager cannot uninstall itself' if extension_id == MANAGER_EXTENSION_ID
+
+        remote = installed_metadata(extension_id) || find_remote_extension(extension_id)
 
         deleted = []
         install_dir = extension_install_dir(extension_id)
@@ -326,12 +430,12 @@ module ULOL
         end
       end
 
-      def load_extension(extension_id)
+      def load_extension(extension_id, check_updates: true)
         metadata = installed_metadata(extension_id)
         raise "Extension is not installed in #{MANAGED_FOLDER_NAME}: #{extension_id}" unless metadata
 
-        remotes = try_manifest_extensions
-        if remotes
+        remotes = try_manifest_extensions if check_updates
+        if check_updates && remotes
           remote = remotes.find { |item| item['id'] == extension_id }
           metadata = auto_update_managed_extension(metadata, remote) if remote
         end
@@ -366,6 +470,80 @@ module ULOL
         raise ArgumentError, "Invalid download_url for #{remote['id']}: #{e.message}"
       end
       private_class_method :package_filename
+
+      def read_offline_package(archive_path)
+        expanded_archive = File.expand_path(archive_path.to_s)
+        unless File.file?(expanded_archive) && File.extname(expanded_archive).casecmp?('.rbz')
+          raise ArgumentError, "Invalid offline RBZ: #{archive_path}"
+        end
+
+        temp_dir = Dir.mktmpdir('seoul_space_offline_package_')
+        ZipArchive.extract(expanded_archive, temp_dir)
+
+        metadata_path = File.join(temp_dir, PACKAGE_METADATA_FILENAME)
+        raise "RBZ package metadata missing: #{PACKAGE_METADATA_FILENAME}" unless File.file?(metadata_path)
+        if File.size(metadata_path) > MAX_PACKAGE_METADATA_SIZE
+          raise "RBZ package metadata is too large: #{PACKAGE_METADATA_FILENAME}"
+        end
+
+        metadata = JSON.parse(File.read(metadata_path, encoding: 'UTF-8'))
+        package = validated_offline_package_metadata(metadata)
+        validate_extracted_package!(temp_dir, package)
+        package.merge(
+          'archive_path' => expanded_archive,
+          'source' => 'offline'
+        )
+      rescue JSON::ParserError => e
+        raise "Invalid #{PACKAGE_METADATA_FILENAME}: #{e.message}"
+      ensure
+        FileUtils.rm_rf(temp_dir) if temp_dir && Dir.exist?(temp_dir)
+      end
+      private_class_method :read_offline_package
+
+      def validated_offline_package_metadata(metadata)
+        raise "#{PACKAGE_METADATA_FILENAME} must contain a JSON object" unless metadata.is_a?(Hash)
+        unless metadata['schema_version'] == PACKAGE_SCHEMA_VERSION
+          raise "Unsupported package schema_version: #{metadata['schema_version']}"
+        end
+
+        extension_id = validated_extension_id(metadata['id'])
+        if extension_id == MANAGER_EXTENSION_ID
+          raise 'The Extension Manager cannot be installed from the offline package folder'
+        end
+
+        name = required_metadata_text(metadata, 'name')
+        version = required_metadata_text(metadata, 'version')
+        Gem::Version.new(version)
+        loader = validated_relative_path(metadata['loader'], 'loader', single_component: true)
+        source_dir = validated_relative_path(metadata['source_dir'], 'source_dir', single_component: true)
+        raise "Invalid loader: #{loader}" unless File.extname(loader).casecmp?('.rb')
+        if source_dir.casecmp?(MANAGED_FOLDER_NAME)
+          raise ArgumentError, "source_dir cannot be #{MANAGED_FOLDER_NAME}"
+        end
+
+        {
+          'id' => extension_id,
+          'name' => name,
+          'version' => version,
+          'loader' => loader,
+          'source_dir' => source_dir,
+          'description' => metadata['description'].to_s,
+          'category' => metadata['category'].to_s,
+          'distribution' => 'active',
+          'visibility' => 'visible'
+        }
+      rescue ArgumentError => e
+        raise ArgumentError, "Invalid #{PACKAGE_METADATA_FILENAME}: #{e.message}"
+      end
+      private_class_method :validated_offline_package_metadata
+
+      def required_metadata_text(metadata, field)
+        value = metadata[field].to_s.strip
+        raise "Package metadata field is missing: #{field}" if value.empty?
+
+        value
+      end
+      private_class_method :required_metadata_text
 
       def migrate_legacy_installs(remotes)
         restart_required = false
@@ -586,6 +764,10 @@ module ULOL
         }
         remote_updated_at = remote['rbz_updated_at'].to_s.strip
         metadata['rbz_updated_at'] = remote_updated_at unless remote_updated_at.empty?
+        %w[description category distribution].each do |field|
+          value = remote[field].to_s.strip
+          metadata[field] = value unless value.empty?
+        end
         metadata['legacy_cleanup_pending'] = true if legacy_cleanup_pending
         save_metadata(stage_dir, metadata)
       end

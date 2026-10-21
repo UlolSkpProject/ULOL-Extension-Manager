@@ -45,6 +45,9 @@ module ULOL
         @dialog = nil
         @callbacks_registered = false
         @startup_update_message = nil
+        @catalog_mode = nil
+        @online_available = false
+        @online_remotes = nil
       end
 
       def show_dialog
@@ -100,8 +103,8 @@ module ULOL
           show_startup_update_modal_if_pending
         end
 
-        @dialog.add_action_callback('install_extension') do |_ctx, id, mode|
-          install_extension(id, mode)
+        @dialog.add_action_callback('install_extension') do |_ctx, id, mode, source|
+          install_extension(id, mode, source)
         end
 
         @dialog.add_action_callback('uninstall_extension') do |_ctx, extension_id|
@@ -120,6 +123,14 @@ module ULOL
           ::UI.openURL(USER_MANUAL_URL)
         end
 
+        @dialog.add_action_callback('select_offline_folder') do |_|
+          select_offline_folder
+        end
+
+        @dialog.add_action_callback('set_catalog_mode') do |_ctx, mode|
+          set_catalog_mode(mode)
+        end
+
         @dialog.add_action_callback('update_manager') do |_ctx|
           update_manager
         end
@@ -127,31 +138,36 @@ module ULOL
         @callbacks_registered = true
       end
 
-      def install_extension(id, mode)
-        UpdateService.install_extension(id)
+      def install_extension(id, mode, source)
+        offline = source == 'offline'
+        if offline
+          UpdateService.install_offline_extension(id)
+        else
+          UpdateService.install_extension(id)
+        end
 
         if mode == 'update'
-          refresh_rows
+          refresh_rows(check_online: !offline)
           push_rows
           show_modal('업데이트 완료', "#{id}\n\nExtension 상태를 확인해 변경 사항을 적용하세요.", 'success')
           return
         end
 
         UpdateService.set_autoload(id, true)
-        UpdateService.load_extension(id)
+        UpdateService.load_extension(id, check_updates: !offline)
 
-        refresh_rows
+        refresh_rows(check_online: !offline)
         push_rows
         show_modal('설치 완료', "#{id}\n\n자동 로드가 활성화되었고 Extension을 실행했습니다.", 'success')
       rescue StandardError, ScriptError => e
-        refresh_rows
+        refresh_rows(check_online: !offline)
         push_rows
         show_modal('설치/업데이트 실패', "#{id}\n\n#{e.class}\n#{e.message}", 'error')
       end
 
       def uninstall_extension(extension_id)
         deleted = UpdateService.uninstall_extension(extension_id)
-        refresh_rows
+        refresh_current_mode
         push_rows
 
         message = "#{extension_id}\n\n삭제된 항목:\n#{deleted.join("\n")}\n\nSketchUp을 재시작해야 완전히 반영됩니다."
@@ -162,20 +178,20 @@ module ULOL
 
       def set_extension_autoload(extension_id, enabled)
         UpdateService.set_autoload(extension_id, enabled)
-        refresh_rows
+        refresh_current_mode
         push_rows
       rescue StandardError => e
         show_modal('Load automatically 설정 실패', "#{extension_id}\n\n#{e.class}\n#{e.message}", 'error')
       end
 
       def run_extension(extension_id)
-        UpdateService.load_extension(extension_id)
+        UpdateService.load_extension(extension_id, check_updates: @catalog_mode != 'offline')
 
-        refresh_rows
+        refresh_current_mode
         push_rows
         show_modal('Load 완료', extension_id, 'success')
       rescue StandardError, ScriptError => e
-        refresh_rows
+        refresh_current_mode
         push_rows
         show_modal('Extension 실행 실패', "#{extension_id}\n\n#{e.class}\n#{e.message}", 'error')
       end
@@ -190,8 +206,75 @@ module ULOL
         show_modal('업데이트 실패', "#{ULOL::ExtensionManager::EXTENSION_NAME}\n\n#{e.class}\n#{e.message}", 'error')
       end
 
-      def refresh_rows
-        @rows = UpdateService.build_status
+      def select_offline_folder
+        options = { title: 'Select Offline Extension Folder' }
+        current_folder = UpdateService.offline_folder
+        options[:directory] = current_folder if current_folder
+
+        folder = ::UI.select_directory(options)
+        return unless folder
+
+        UpdateService.set_offline_folder(folder)
+        UpdateService.set_catalog_mode('offline')
+        @catalog_mode = 'offline'
+        packages, errors = UpdateService.scan_offline_packages(folder)
+        refresh_rows(check_online: false)
+        push_rows
+
+        lines = [folder, '', "사용 가능한 RBZ: #{packages.length}"]
+        unless errors.empty?
+          lines << "무시된 RBZ: #{errors.length}"
+          lines << ''
+          lines.concat(errors.first(8))
+          lines << "... 외 #{errors.length - 8}개" if errors.length > 8
+        end
+
+        type = packages.empty? ? 'warning' : (errors.empty? ? 'success' : 'warning')
+        show_modal('Offline Extension Folder', lines.join("\n"), type)
+      rescue StandardError, ScriptError => e
+        show_modal('Offline Folder 오류', "#{e.class}\n#{e.message}", 'error')
+      end
+
+      def set_catalog_mode(mode)
+        requested_mode = mode.to_s
+        if requested_mode == 'online' && !@online_available
+          push_catalog_mode
+          show_modal('Online 연결 불가', '온라인 저장소에 연결할 수 없어 Offline 모드로 고정되었습니다.', 'warning')
+          return
+        end
+
+        @catalog_mode = UpdateService.set_catalog_mode(requested_mode)
+        refresh_rows(check_online: requested_mode == 'online')
+        push_rows
+      rescue StandardError, ScriptError => e
+        push_catalog_mode
+        show_modal('모드 변경 실패', "#{e.class}\n#{e.message}", 'error')
+      end
+
+      def refresh_rows(check_online: true)
+        @catalog_mode ||= UpdateService.catalog_mode
+        if check_online
+          @online_remotes = UpdateService.try_manifest_extensions
+          @online_available = !@online_remotes.nil?
+
+          unless @online_available
+            @catalog_mode = UpdateService.set_catalog_mode('offline')
+          end
+        end
+
+        @rows =
+          if @catalog_mode == 'online'
+            remotes = UpdateService.visible_extensions(@online_remotes).map do |remote|
+              remote.merge('source' => 'online')
+            end
+            UpdateService.build_status(remotes)
+          else
+            UpdateService.build_offline_status
+          end
+      end
+
+      def refresh_current_mode
+        refresh_rows(check_online: @catalog_mode != 'offline')
       end
 
       def update_rows
@@ -239,13 +322,42 @@ module ULOL
         name_json = JSON.generate(ULOL::ExtensionManager::EXTENSION_NAME)
         version_json = JSON.generate(ULOL::ExtensionManager::EXTENSION_VERSION)
         description_json = JSON.generate(ULOL::ExtensionManager::EXTENSION_DESCRIPTION)
-        manager_status_json = JSON.generate(UpdateService.manager_update_status(ULOL::ExtensionManager::EXTENSION_VERSION))
+        manager_status_json = JSON.generate(safe_manager_update_status)
 
         @dialog.execute_script("window.renderExtensions(#{rows_json});")
         @dialog.execute_script("window.setManagerName(#{name_json});")
         @dialog.execute_script("window.setManagerVersion(#{version_json});")
         @dialog.execute_script("window.setManagerDescription(#{description_json});")
         @dialog.execute_script("window.setManagerUpdateStatus(#{manager_status_json});")
+        push_catalog_mode
+      end
+
+      def push_catalog_mode
+        return unless @dialog && @dialog.visible?
+
+        mode_json = JSON.generate(@catalog_mode || 'offline')
+        available_json = JSON.generate(@online_available == true)
+        @dialog.execute_script("window.setCatalogModeState(#{mode_json}, #{available_json});")
+      end
+
+      def safe_manager_update_status
+        return nil unless @catalog_mode == 'online' && @online_available && @online_remotes
+
+        remote = UpdateService.manager_remote(@online_remotes)
+        return nil unless remote
+
+        remote_version = remote['version']
+        {
+          'id' => UpdateService::MANAGER_EXTENSION_ID,
+          'name' => remote['name'],
+          'current_version' => ULOL::ExtensionManager::EXTENSION_VERSION,
+          'latest_version' => remote_version,
+          'update_available' => Gem::Version.new(remote_version) >
+            Gem::Version.new(ULOL::ExtensionManager::EXTENSION_VERSION)
+        }
+      rescue StandardError, ScriptError => e
+        warn "[SeoulSpace-Extension-Manager] Manager update status unavailable: #{e.class}: #{e.message}"
+        nil
       end
 
       def show_modal(title, message, type)

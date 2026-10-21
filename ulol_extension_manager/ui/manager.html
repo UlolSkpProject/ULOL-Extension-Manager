@@ -36,21 +36,46 @@
   </div>
 
   <div class="footer">
-    <a
-      href="#"
-      class="footer-link"
-      onclick="openUserManual(); return false;"
-    >📒User Manual</a>
-  
-    <span class="footer-separator">•</span>
-  
-    <a
-      href="#"
-      class="footer-link"
-      onclick="copyDeveloperEmail(); return false;"
-    >
-      jeffk0408@naver.com
-    </a>
+    <div id="catalogModeControl" class="footer-mode">
+      <span id="onlineModeLabel" class="mode-label active">Online</span>
+      <label class="catalog-mode-switch" title="Online / Offline mode">
+        <input
+          id="catalogModeToggle"
+          type="checkbox"
+          aria-label="Use Offline mode"
+          onchange="setCatalogMode(this.checked ? 'offline' : 'online')"
+        >
+        <span class="catalog-mode-track"></span>
+      </label>
+      <span id="offlineModeLabel" class="mode-label">Offline</span>
+      <span id="offlineModeLock" class="mode-lock hidden" aria-label="Online unavailable">🔒</span>
+    </div>
+
+    <div class="footer-links">
+      <a
+        href="#"
+        class="footer-link"
+        onclick="selectOfflineFolder(); return false;"
+      >📦Offline Folder</a>
+
+      <span class="footer-separator">•</span>
+
+      <a
+        href="#"
+        class="footer-link"
+        onclick="openUserManual(); return false;"
+      >📒User Manual</a>
+
+      <span class="footer-separator">•</span>
+
+      <a
+        href="#"
+        class="footer-link"
+        onclick="copyDeveloperEmail(); return false;"
+      >
+        jeffk0408@naver.com
+      </a>
+    </div>
   </div>
 
   <div id="appModal" class="modal-backdrop hidden">

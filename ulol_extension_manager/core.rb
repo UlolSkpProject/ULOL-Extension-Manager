@@ -167,7 +167,12 @@ module ULOL
 
       def initialize_extensions
         UpdateService.ensure_manager_install_metadata(EXTENSION_VERSION)
-        remotes = UpdateService.try_manifest_extensions
+        online_mode = UpdateService.catalog_mode == 'online'
+        remotes = online_mode ? UpdateService.try_manifest_extensions : nil
+
+        if online_mode && remotes.nil?
+          UpdateService.set_catalog_mode('offline')
+        end
 
         if remotes && UpdateService.auto_update_manager_if_needed(EXTENSION_VERSION, remotes)
           return if reload_after_manager_update

@@ -2,7 +2,7 @@
 
 > 팀 내 Custom SketchUp Extension의 설치 · 업데이트 · 삭제를 중앙에서 관리하는 SketchUp Ruby Extension
 
-![Version](https://img.shields.io/badge/version-1.0.2-blue)
+![Version](https://img.shields.io/badge/version-2.0.0-blue)
 ![SketchUp](https://img.shields.io/badge/SketchUp-2026-brightgreen)
 ![Ruby](https://img.shields.io/badge/Ruby-3.x-red)
 ![License](https://img.shields.io/badge/license-MIT-lightgrey)
@@ -38,8 +38,8 @@
 
 SeoulSpace-Extension-Manager는 이 문제를 해소하기 위해 설계됨.
 
-- **관리자**: GitHub Actions workflow를 실행하면 `.rbz` 패키징 → `manifest.json` 갱신 → 배포 저장소 main 브랜치 반영까지 자동으로 처리됨.
-- **팀원**: Manager UI에서 버튼 한 번으로 최신 버전 설치·업데이트 가능. SketchUp 시작 시 업데이트 가능 항목이 있으면 Manager가 자동으로 팝업됨.
+- **관리자**: GitHub Actions workflow를 실행하면 패키지 메타데이터를 포함한 `.rbz` 패키징 → `manifest.json` 갱신 → 배포 저장소 main 브랜치 반영까지 자동으로 처리됨.
+- **팀원**: Manager UI에서 온라인 설치·업데이트하거나, 동일한 `.rbz` 파일이 담긴 오프라인 폴더를 선택하여 설치 가능. SketchUp 시작 시 업데이트 가능 항목이 있으면 Manager가 자동으로 팝업됨.
 
 ---
 
@@ -102,6 +102,17 @@ SeoulSpace-Extension-Manager는 이 문제를 해소하기 위해 설계됨.
 4. 확인 모달에서 최종 확인
 5. 설치 후 **Load**로 즉시 실행하거나 **Load On Start**를 켜서 다음 SketchUp 시작 시 자동 실행
 6. 업데이트는 **Reload**로 반영할 수 있으며, 실행 중인 Extension 삭제 또는 기존 Plugins 설치의 마이그레이션은 SketchUp 재시작 시 완전히 반영
+
+### 오프라인 설치
+
+1. 온라인 배포에 사용하는 것과 동일한 `.rbz` 파일을 한 폴더에 저장
+2. Manager 하단의 **Offline Folder** 클릭
+3. 해당 폴더 선택
+4. 목록에서 `Offline` 표시가 붙은 Extension을 온라인 항목과 같은 방식으로 설치·업데이트·삭제
+
+Manager는 선택한 폴더의 최상위 `.rbz` 파일만 검색하며 하위 폴더는 검색하지 않음. 각 RBZ 루트의 `seoul_space_package.json`을 읽어 패키지를 식별하고, loader와 source directory가 실제로 존재하는지 검증함. 온라인 설치는 이 파일을 읽지 않고 기존 `manifest.json` 정보만 사용함.
+
+좌측 하단의 **Online / Offline** 스위치로 표시할 카탈로그를 선택할 수 있음. 온라인 manifest에 접속할 수 없으면 Manager가 자동으로 Offline 모드로 전환하고 스위치를 잠금. 다음에 Manager를 열었을 때 연결이 복구되어 있으면 스위치가 다시 활성화됨.
 
 ### Extension 설치 위치
 
@@ -175,7 +186,8 @@ workflow 실행 시 아래 순서로 자동 처리됨.
       EXTENSION_NAME, EXTENSION_VERSION,
       EXTENSION_CREATOR, EXTENSION_DESCRIPTION
 4. build_rbz.sh
-   └─ {loader_file} + {source_dir}/  →  {ExtensionName}-{version}.rbz
+   └─ {loader_file} + {source_dir}/ + seoul_space_package.json
+      → {ExtensionName}-{version}.rbz
 5. update_manifest.py
    └─ manifest.json에 Extension 항목 upsert
       download_url 메타데이터 자동 생성
@@ -184,6 +196,36 @@ workflow 실행 시 아래 순서로 자동 처리됨.
 ```
 
 팀원이 다음 Manager 실행 시 갱신된 manifest를 fetch하여 최신 버전 감지.
+
+### RBZ 내부 패키지 메타데이터
+
+모든 배포 RBZ의 루트에는 `seoul_space_package.json`을 포함해야 함. 온라인 설치는 기존 manifest만 사용하며 이 파일을 무시하고, 오프라인 설치에서만 사용함. 따라서 온라인 배포 파일을 별도로 다시 패키징하지 않고 그대로 오프라인 배포할 수 있음.
+
+```json
+{
+  "schema_version": 1,
+  "id": "rm_helper",
+  "name": "RM Color Helper",
+  "version": "1.0.0",
+  "loader": "rm_helper.rb",
+  "source_dir": "rm_helper",
+  "description": "공간별 SketchUp 재질 생성 및 적용 도구입니다.",
+  "category": "SeoulSpace"
+}
+```
+
+| 필드 | 필수 | 설명 |
+|---|---|---|
+| `schema_version` | ✅ | 현재 스키마 버전 `1` |
+| `id` | ✅ | Extension 고유 식별자 |
+| `name` | ✅ | Manager UI 표시 이름 |
+| `version` | ✅ | `Gem::Version`으로 해석 가능한 버전 |
+| `loader` | ✅ | RBZ 루트의 단일 `.rb` 로더 파일명 |
+| `source_dir` | ✅ | RBZ 루트의 소스 디렉토리명 |
+| `description` | ❌ | Manager UI 설명 |
+| `category` | ❌ | Manager UI 카테고리. 생략하면 ID별 기본값 또는 `Etc` 사용 |
+
+오프라인 폴더에서는 Manager 자체 패키지(`ulol_extension_manager`)를 설치할 수 없음.
 
 ### distribution 옵션
 
@@ -252,7 +294,7 @@ ulol_extension_manager/
 ├── core.rb                            ← 진입점, 메뉴·툴바 등록
 │                                         SketchUp 시작 1초 후 업데이트 감지 타이머
 ├── update_service.rb                  ← manifest fetch, 버전 비교
-│                                         rbz 다운로드·설치·삭제
+│                                         온라인/오프라인 rbz 설치·삭제
 └── ui/
     ├── manager_dialog.rb              ← HtmlDialog 생명주기
     │                                     Ruby ↔ JS 콜백 처리
