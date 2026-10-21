@@ -14,7 +14,7 @@ module ULOL
       set_constant.call(:HEIGHT, 520)
       set_constant.call(
         :USER_MANUAL_URL,
-        'https://drive.google.com/file/d/1DxGq5DKqAp_w-pS3XlgkF3fDA2rHbC4w/view?usp=sharing'.freeze
+        'https://drive.google.com/file/d/1jP6x1Is80D2_pS2ENbn5opoKPTSxXCQk/view?usp=sharing'.freeze
       )
 
       class << self
