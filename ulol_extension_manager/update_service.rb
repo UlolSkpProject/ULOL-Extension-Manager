@@ -20,9 +20,10 @@ module ULOL
 
       set_constant.call(:MANAGER_EXTENSION_ID, 'ulol_extension_manager'.freeze)
       set_constant.call(
-        :MANIFEST_URL,
-        'https://ulolskpproject.github.io/ULOL-Extension-Repository/manifest.json'.freeze
+        :RAW_REPOSITORY_URL,
+        'https://raw.githubusercontent.com/UlolSkpProject/ULOL-Extension-Repository/refs/heads/main'.freeze
       )
+      set_constant.call(:MANIFEST_URL, "#{RAW_REPOSITORY_URL}/manifest.json".freeze)
       set_constant.call(:MANAGED_FOLDER_NAME, 'SeoulSpaceTools'.freeze)
       set_constant.call(:METADATA_FILENAME, '.seoul_space_extension.json'.freeze)
       set_constant.call(:MANIFEST_OPEN_TIMEOUT, 3)
@@ -86,7 +87,11 @@ module ULOL
 
         raise 'manifest.extensions must be an Array' unless extensions.is_a?(Array)
 
-        extensions
+        extensions.map do |extension|
+          raise 'manifest extension must be an Object' unless extension.is_a?(Hash)
+
+          extension.merge('download_url' => package_download_url(extension))
+        end
       end
 
       def try_manifest_extensions
@@ -217,11 +222,8 @@ module ULOL
 
       def install_extension(extension_id, remote: nil)
         remote ||= find_remote_extension(extension_id)
-        download_url = remote['download_url']
-        raise "download_url missing: #{extension_id}" if download_url.to_s.empty?
-
-        filename = File.basename(URI.parse(download_url).path)
-        raise "Invalid download_url: #{download_url}" if filename.to_s.empty?
+        download_url = package_download_url(remote)
+        filename = package_filename(remote)
 
         temp_dir = Dir.mktmpdir('seoul_space_extension_')
         temp_rbz = File.join(temp_dir, filename)
@@ -343,6 +345,27 @@ module ULOL
         end
       end
       private_class_method :download_file
+
+      def package_download_url(remote)
+        extension_id = validated_extension_id(remote['id'])
+        "#{RAW_REPOSITORY_URL}/rbz/#{extension_id}/#{package_filename(remote)}"
+      end
+      private_class_method :package_download_url
+
+      def package_filename(remote)
+        declared_url = remote['download_url'].to_s
+        raise "download_url missing: #{remote['id']}" if declared_url.empty?
+
+        filename = File.basename(URI.parse(declared_url).path)
+        unless filename.match?(/\A[A-Za-z0-9][A-Za-z0-9._-]*\.rbz\z/i)
+          raise "Invalid download_url: #{declared_url}"
+        end
+
+        filename
+      rescue URI::InvalidURIError => e
+        raise ArgumentError, "Invalid download_url for #{remote['id']}: #{e.message}"
+      end
+      private_class_method :package_filename
 
       def migrate_legacy_installs(remotes)
         restart_required = false

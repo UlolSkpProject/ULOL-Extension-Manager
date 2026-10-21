@@ -38,7 +38,7 @@
 
 SeoulSpace-Extension-Manager는 이 문제를 해소하기 위해 설계됨.
 
-- **관리자**: GitHub Actions workflow를 실행하면 `.rbz` 패키징 → `manifest.json` 갱신 → GitHub Pages 배포까지 자동으로 처리됨.
+- **관리자**: GitHub Actions workflow를 실행하면 `.rbz` 패키징 → `manifest.json` 갱신 → 배포 저장소 main 브랜치 반영까지 자동으로 처리됨.
 - **팀원**: Manager UI에서 버튼 한 번으로 최신 버전 설치·업데이트 가능. SketchUp 시작 시 업데이트 가능 항목이 있으면 Manager가 자동으로 팝업됨.
 
 ---
@@ -58,7 +58,7 @@ SeoulSpace-Extension-Manager는 이 문제를 해소하기 위해 설계됨.
 │    ULOL-Extension-Repository        │
 │  manifest.json  ← 버전/메타 정보      │
 │  rbz/           ← 패키징된 rbz       │
-│  (GitHub Pages로 서빙)               │
+│  (GitHub Raw로 서빙)                 │
 └────────────────┬────────────────────┘
                  │ HTTPS fetch (manifest + rbz)
                  ▼
@@ -178,9 +178,9 @@ workflow 실행 시 아래 순서로 자동 처리됨.
    └─ {loader_file} + {source_dir}/  →  {ExtensionName}-{version}.rbz
 5. update_manifest.py
    └─ manifest.json에 Extension 항목 upsert
-      download_url = GitHub Pages URL 자동 생성
+      download_url 메타데이터 자동 생성
 6. deploy_repo에 commit & push
-   └─ GitHub Pages 자동 배포
+   └─ 배포 저장소 main 브랜치 갱신
 ```
 
 팀원이 다음 Manager 실행 시 갱신된 manifest를 fetch하여 최신 버전 감지.
@@ -219,7 +219,7 @@ workflow 실행 시 아래 순서로 자동 처리됨.
       "description": "공간별 SketchUp 재질 생성 및 적용 도구입니다.",
       "loader": "rm_helper.rb",
       "source_dir": "rm_helper",
-      "download_url": "https://ulolskpproject.github.io/ULOL-Extension-Repository/rbz/rm_helper/RM_Color_Helper-1.0.0.rbz",
+      "download_url": "https://raw.githubusercontent.com/UlolSkpProject/ULOL-Extension-Repository/refs/heads/main/rbz/rm_helper/RM_Color_Helper-1.0.0.rbz",
       "release_note": "RM Color Helper 1.0.0",
       "visibility": "visible",
       "distribution": "active"
@@ -237,7 +237,7 @@ workflow 실행 시 아래 순서로 자동 처리됨.
 | `description` | ✅ | `EXTENSION_DESCRIPTION`에서 자동 추출. |
 | `loader` | ✅ | SketchUp Plugins 폴더에 설치되는 `.rb` 파일명. |
 | `source_dir` | ✅ | loader와 함께 설치되는 소스 디렉토리명. 삭제 시 사용. |
-| `download_url` | ✅ | GitHub Pages rbz 다운로드 URL. workflow가 자동 생성. |
+| `download_url` | ✅ | RBZ 파일명 메타데이터. Manager가 호스트를 무시하고 GitHub Raw 주소로 변환하여 다운로드. |
 | `release_note` | ❌ | 행 상세에서 표시되는 릴리즈 노트. 문자열 또는 배열. |
 | `visibility` | ✅ | `visible` / `hidden` |
 | `distribution` | ✅ | `active` / `preview` / `deprecated` / `disabled` |
