@@ -14,7 +14,7 @@ module ULOL
       set_constant.call(:HEIGHT, 520)
       set_constant.call(
         :USER_MANUAL_URL,
-        'https://drive.google.com/file/d/1jP6x1Is80D2_pS2ENbn5opoKPTSxXCQk/view?usp=sharing'.freeze
+        "#{UpdateService::RAW_REPOSITORY_URL}/manual/SeoulSpace_Tools_User_Manual.pdf".freeze
       )
 
       class << self
@@ -120,7 +120,7 @@ module ULOL
         end
 
         @dialog.add_action_callback('open_user_manual') do |_|
-          ::UI.openURL(USER_MANUAL_URL)
+          ::UI.openURL("#{USER_MANUAL_URL}?v=#{Time.now.to_i}")
         end
 
         @dialog.add_action_callback('select_offline_folder') do |_|

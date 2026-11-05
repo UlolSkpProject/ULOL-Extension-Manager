@@ -2,6 +2,7 @@
 
 require 'minitest/autorun'
 require_relative '../ulol_extension_manager/update_service'
+require_relative '../ulol_extension_manager/ui/manager_dialog'
 
 class UpdateServiceRawUrlTest < Minitest::Test
   UpdateService = ULOL::ExtensionManager::UpdateService
@@ -10,6 +11,13 @@ class UpdateServiceRawUrlTest < Minitest::Test
     assert_equal(
       'https://raw.githubusercontent.com/UlolSkpProject/ULOL-Extension-Repository/refs/heads/main/manifest.json',
       UpdateService::MANIFEST_URL
+    )
+  end
+
+  def test_user_manual_uses_raw_github
+    assert_equal(
+      'https://raw.githubusercontent.com/UlolSkpProject/ULOL-Extension-Repository/refs/heads/main/manual/SeoulSpace_Tools_User_Manual.pdf',
+      ULOL::ExtensionManager::ManagerDialog::USER_MANUAL_URL
     )
   end
 
