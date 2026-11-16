@@ -6,6 +6,7 @@ require 'open-uri'
 require 'tmpdir'
 require 'fileutils'
 require 'time'
+require 'digest'
 require_relative 'zip_archive'
 
 module ULOL
@@ -26,6 +27,7 @@ module ULOL
       set_constant.call(:MANIFEST_URL, "#{RAW_REPOSITORY_URL}/manifest.json".freeze)
       set_constant.call(:MANAGED_FOLDER_NAME, 'SeoulSpaceTools'.freeze)
       set_constant.call(:METADATA_FILENAME, '.seoul_space_extension.json'.freeze)
+      set_constant.call(:MANIFEST_CACHE_FILENAME, '.seoul_space_manifest.json'.freeze)
       set_constant.call(:PACKAGE_METADATA_FILENAME, 'seoul_space_package.json'.freeze)
       set_constant.call(:PACKAGE_SCHEMA_VERSION, 1)
       set_constant.call(:MAX_PACKAGE_METADATA_SIZE, 64 * 1024)
@@ -83,20 +85,23 @@ module ULOL
           open_timeout: MANIFEST_OPEN_TIMEOUT,
           read_timeout: MANIFEST_READ_TIMEOUT
         ).read
-        JSON.parse(json_text)
+        manifest = JSON.parse(json_text)
+        manifest_extensions_from(manifest)
+        write_manifest_cache(json_text)
+        manifest
       end
 
       def manifest_extensions
-        manifest = fetch_manifest
-        extensions = manifest.fetch('extensions', [])
-
-        raise 'manifest.extensions must be an Array' unless extensions.is_a?(Array)
-
-        extensions.map do |extension|
-          raise 'manifest extension must be an Object' unless extension.is_a?(Hash)
-
-          extension.merge('download_url' => package_download_url(extension))
+        manifest_extensions_from(fetch_manifest)
+      rescue StandardError, ScriptError => remote_error
+        cached = read_manifest_cache
+        if cached
+          warn "[SeoulSpace-Extension-Manager] Remote manifest unavailable; using cache: " \
+               "#{remote_error.class}: #{remote_error.message}"
+          return manifest_extensions_from(cached)
         end
+
+        raise
       end
 
       def try_manifest_extensions
@@ -105,6 +110,97 @@ module ULOL
         warn "[SeoulSpace-Extension-Manager] Remote manifest unavailable: #{e.class}: #{e.message}"
         nil
       end
+
+      def runtime_ruby_abi
+        RUBY_VERSION.to_s.split('.').first(2).join('.')
+      end
+
+      def runtime_platform
+        platform = RUBY_PLATFORM.to_s.downcase
+        return 'win64' if platform.match?(/mswin|mingw/) && platform.match?(/x64|x86_64/)
+
+        platform
+      end
+
+      def resolve_remote_artifact(remote, strict: true)
+        artifacts = remote['artifacts']
+        return remote unless artifacts
+        raise "artifacts must be an Array: #{remote['id']}" unless artifacts.is_a?(Array)
+
+        artifact = artifacts.find do |candidate|
+          candidate.is_a?(Hash) &&
+            candidate['ruby_abi'].to_s == runtime_ruby_abi &&
+            candidate['platform'].to_s == runtime_platform
+        end
+
+        if artifact.nil?
+          raise "No compatible artifact for #{remote['id']} " \
+                "(Ruby #{runtime_ruby_abi}, #{runtime_platform})" if strict
+          return nil
+        end
+
+        download_url = artifact['download_url'].to_s
+        raise "download_url missing for artifact #{artifact['id']}" if download_url.empty?
+
+        remote.merge(
+          'download_url' => download_url,
+          'artifact_id' => artifact['id'],
+          'ruby_abi' => artifact['ruby_abi'],
+          'platform' => artifact['platform'],
+          'sha256' => artifact['sha256']
+        )
+      end
+
+      def manifest_extensions_from(manifest)
+        raise 'manifest must be an Object' unless manifest.is_a?(Hash)
+
+        extensions = manifest.fetch('extensions', [])
+        raise 'manifest.extensions must be an Array' unless extensions.is_a?(Array)
+
+        extensions.map do |extension|
+          raise 'manifest extension must be an Object' unless extension.is_a?(Hash)
+
+          artifacts = extension['artifacts']
+          if artifacts
+            raise "artifacts must be an Array: #{extension['id']}" unless artifacts.is_a?(Array)
+
+            extension
+          else
+            extension.merge('download_url' => package_download_url(extension))
+          end
+        end
+      end
+      private_class_method :manifest_extensions_from
+
+      def manifest_cache_path
+        File.join(managed_root, MANIFEST_CACHE_FILENAME)
+      end
+      private_class_method :manifest_cache_path
+
+      def write_manifest_cache(json_text)
+        root = managed_root
+        FileUtils.mkdir_p(root)
+        path = manifest_cache_path
+        temp_path = "#{path}.tmp-#{Process.pid}"
+        File.write(temp_path, json_text, encoding: 'UTF-8')
+        FileUtils.mv(temp_path, path, force: true)
+      ensure
+        File.delete(temp_path) if temp_path && File.file?(temp_path)
+      end
+      private_class_method :write_manifest_cache
+
+      def read_manifest_cache
+        path = manifest_cache_path
+        return nil unless File.file?(path)
+
+        manifest = JSON.parse(File.read(path, encoding: 'UTF-8'))
+        manifest_extensions_from(manifest)
+        manifest
+      rescue JSON::ParserError, ArgumentError, RuntimeError => e
+        warn "[SeoulSpace-Extension-Manager] Invalid manifest cache: #{e.message}"
+        nil
+      end
+      private_class_method :read_manifest_cache
 
       def visible_extensions(remotes = nil)
         (remotes || manifest_extensions).select do |ext|
@@ -179,6 +275,8 @@ module ULOL
 
       def build_status(remotes = nil)
         (remotes || visible_extensions).map do |remote|
+          resolved_remote = resolve_remote_artifact(remote, strict: false)
+          compatible = !resolved_remote.nil? && declared_runtime_compatible?(resolved_remote)
           metadata = installed_metadata(remote['id'])
           registered = registered_extension(remote['name'], managed: !metadata.nil?)
           legacy = metadata.nil? && registered
@@ -187,8 +285,12 @@ module ULOL
           remote_version = remote['version']
 
           status =
-            if metadata.nil? && !legacy
+            if !compatible
+              'incompatible'
+            elsif metadata.nil? && !legacy
               'not_installed'
+            elsif metadata && artifact_mismatch?(metadata, resolved_remote)
+              'update_available'
             elsif local_version.to_s.empty?
               'update_available'
             elsif Gem::Version.new(remote_version) > Gem::Version.new(local_version)
@@ -200,6 +302,9 @@ module ULOL
           remote.merge(
             'local_version' => local_version,
             'status' => status,
+            'compatible' => compatible,
+            'runtime_ruby_abi' => runtime_ruby_abi,
+            'runtime_platform' => runtime_platform,
             'installed' => !metadata.nil? || !!legacy,
             'install_location' => metadata ? 'managed' : (legacy ? 'legacy' : nil),
             'load_state' => runtime_state(remote, registered, metadata),
@@ -285,15 +390,21 @@ module ULOL
           end
         end
 
+        selected_packages = []
         packages.group_by { |package| package['id'] }.each do |extension_id, matches|
-          next if matches.length == 1
+          compatible = matches.select { |package| declared_runtime_compatible?(package) }
 
-          names = matches.map { |package| File.basename(package['archive_path']) }
-          errors << "Duplicate offline extension id #{extension_id}: #{names.join(', ')}"
-          packages -= matches
+          if compatible.length == 1
+            selected_packages << compatible.first
+          elsif compatible.length > 1
+            names = compatible.map { |package| File.basename(package['archive_path']) }
+            errors << "Duplicate offline extension id #{extension_id}: #{names.join(', ')}"
+          else
+            selected_packages << matches.first
+          end
         end
 
-        [packages, errors]
+        [selected_packages, errors]
       end
 
       def offline_packages
@@ -305,6 +416,9 @@ module ULOL
       def install_offline_extension(extension_id)
         package = offline_packages.find { |item| item['id'] == extension_id }
         raise "Offline extension not found: #{extension_id}" unless package
+        unless declared_runtime_compatible?(package)
+          raise "Offline extension is incompatible with Ruby #{runtime_ruby_abi} (#{runtime_platform})"
+        end
 
         install_managed_archive(package, package.fetch('archive_path'))
       end
@@ -325,12 +439,14 @@ module ULOL
 
       def install_extension(extension_id, remote: nil)
         remote ||= find_remote_extension(extension_id)
+        remote = resolve_remote_artifact(remote)
         download_url = package_download_url(remote)
         filename = package_filename(remote)
 
         temp_dir = Dir.mktmpdir('seoul_space_extension_')
         temp_rbz = File.join(temp_dir, filename)
         download_file(download_url, temp_rbz)
+        verify_download_checksum!(temp_rbz, remote['sha256'])
 
         if extension_id == MANAGER_EXTENSION_ID
           return install_manager_archive(remote, temp_rbz)
@@ -390,6 +506,10 @@ module ULOL
           begin
             remote = remote_by_id[metadata['id']]
             metadata = auto_update_managed_extension(metadata, remote) if remote
+            unless metadata_runtime_compatible?(metadata)
+              @load_states[metadata['id']] = 'incompatible'
+              next
+            end
             load_installed_extension(metadata)
           rescue StandardError, ScriptError => e
             @load_states[metadata['id']] = 'error'
@@ -440,6 +560,11 @@ module ULOL
           metadata = auto_update_managed_extension(metadata, remote) if remote
         end
 
+        unless metadata_runtime_compatible?(metadata)
+          @load_states[extension_id] = 'incompatible'
+          raise "Installed extension is incompatible with Ruby #{runtime_ruby_abi} (#{runtime_platform})"
+        end
+
         load_installed_extension(metadata)
       end
 
@@ -449,6 +574,18 @@ module ULOL
         end
       end
       private_class_method :download_file
+
+      def verify_download_checksum!(path, expected_sha256)
+        expected = expected_sha256.to_s.strip.downcase
+        return true if expected.empty?
+        raise 'Invalid SHA-256 in manifest' unless expected.match?(/\A[0-9a-f]{64}\z/)
+
+        actual = Digest::SHA256.file(path).hexdigest
+        raise "RBZ checksum mismatch: expected #{expected}, got #{actual}" unless actual == expected
+
+        true
+      end
+      private_class_method :verify_download_checksum!
 
       def package_download_url(remote)
         extension_id = validated_extension_id(remote['id'])
@@ -531,7 +668,12 @@ module ULOL
           'category' => metadata['category'].to_s,
           'distribution' => 'active',
           'visibility' => 'visible'
-        }
+        }.tap do |package|
+          %w[artifact_id ruby_abi platform].each do |field|
+            value = metadata[field].to_s.strip
+            package[field] = value unless value.empty?
+          end
+        end
       rescue ArgumentError => e
         raise ArgumentError, "Invalid #{PACKAGE_METADATA_FILENAME}: #{e.message}"
       end
@@ -764,7 +906,7 @@ module ULOL
         }
         remote_updated_at = remote['rbz_updated_at'].to_s.strip
         metadata['rbz_updated_at'] = remote_updated_at unless remote_updated_at.empty?
-        %w[description category distribution].each do |field|
+        %w[description category distribution artifact_id ruby_abi platform sha256].each do |field|
           value = remote[field].to_s.strip
           metadata[field] = value unless value.empty?
         end
@@ -835,15 +977,64 @@ module ULOL
 
       def auto_update_managed_extension(metadata, remote)
         return metadata unless remote
-        return metadata unless same_version_auto_update_available?(remote, metadata)
 
-        install_extension(metadata['id'], remote: remote)
+        resolved_remote = resolve_remote_artifact(remote, strict: false)
+        unless resolved_remote && declared_runtime_compatible?(resolved_remote)
+          @load_states[metadata['id']] = 'incompatible'
+          return metadata
+        end
+
+        needs_install =
+          artifact_mismatch?(metadata, resolved_remote) ||
+          same_version_auto_update_available?(resolved_remote, metadata)
+        return metadata unless needs_install
+
+        install_extension(metadata['id'], remote: resolved_remote)
         installed_metadata(metadata['id']) || metadata
       rescue StandardError, ScriptError => e
         warn "[SeoulSpace-Extension-Manager] Auto-update failed for #{metadata['id']}: #{e.class}: #{e.message}"
         metadata
       end
       private_class_method :auto_update_managed_extension
+
+      def artifact_mismatch?(metadata, resolved_remote)
+        artifact_id = resolved_remote&.[]('artifact_id').to_s
+        return false if artifact_id.empty?
+
+        metadata['artifact_id'].to_s != artifact_id ||
+          metadata['ruby_abi'].to_s != resolved_remote['ruby_abi'].to_s ||
+          metadata['platform'].to_s != resolved_remote['platform'].to_s
+      end
+      private_class_method :artifact_mismatch?
+
+      def declared_runtime_compatible?(record)
+        ruby_abi = record['ruby_abi'].to_s
+        platform = record['platform'].to_s
+        return true if ruby_abi.empty? && platform.empty?
+
+        ruby_abi == runtime_ruby_abi && platform == runtime_platform
+      end
+      private_class_method :declared_runtime_compatible?
+
+      def metadata_runtime_compatible?(metadata)
+        ruby_abi = metadata['ruby_abi'].to_s
+        platform = metadata['platform'].to_s
+        if ruby_abi.empty? && platform.empty?
+          return !installed_native_binary?(metadata)
+        end
+
+        ruby_abi == runtime_ruby_abi && platform == runtime_platform
+      end
+      private_class_method :metadata_runtime_compatible?
+
+      def installed_native_binary?(metadata)
+        extension_id = metadata['id'].to_s
+        return false if extension_id.empty?
+
+        install_dir = extension_install_dir(extension_id)
+        Dir.glob(File.join(install_dir, '**', '*.so')).any?
+      end
+      private_class_method :installed_native_binary?
 
       def parse_timestamp(value)
         text = value.to_s.strip
@@ -912,6 +1103,11 @@ module ULOL
 
       def load_installed_extension(metadata)
         extension_id = metadata['id']
+        unless metadata_runtime_compatible?(metadata)
+          @load_states[extension_id] = 'incompatible'
+          raise "Extension #{extension_id} is incompatible with Ruby #{runtime_ruby_abi} (#{runtime_platform})"
+        end
+
         loader = validated_relative_path(metadata['loader'], 'loader')
         loader_path = File.join(extension_install_dir(extension_id), loader)
         raise "Extension loader not found: #{loader_path}" unless File.file?(loader_path)

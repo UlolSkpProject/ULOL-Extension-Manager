@@ -431,6 +431,15 @@ tr.category-item.category-collapsed {
   background: var(--danger);
 }
 
+.badge.incompatible {
+  color: var(--danger);
+  background: var(--danger-soft);
+}
+
+.badge.incompatible::before {
+  background: var(--danger);
+}
+
 .badge.installed {
   color: var(--muted);
   background: rgba(133, 130, 123, 0.10);

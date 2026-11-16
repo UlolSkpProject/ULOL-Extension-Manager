@@ -2,7 +2,7 @@
 
 > 팀 내 Custom SketchUp Extension의 설치 · 업데이트 · 삭제를 중앙에서 관리하는 SketchUp Ruby Extension
 
-![Version](https://img.shields.io/badge/version-2.0.0-blue)
+![Version](https://img.shields.io/badge/version-2.0.1-blue)
 ![SketchUp](https://img.shields.io/badge/SketchUp-2026-brightgreen)
 ![Ruby](https://img.shields.io/badge/Ruby-3.x-red)
 ![License](https://img.shields.io/badge/license-MIT-lightgrey)

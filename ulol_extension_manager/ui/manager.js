@@ -57,6 +57,7 @@ const MANAGEMENT_ACTION = Object.freeze({
 });
 
 function deriveExtensionUiState(extension) {
+  const incompatible = extension.compatible === false || extension.status === 'incompatible';
   const installed = extension.installed === true && extension.status !== 'not_installed';
   const currentVersion = installed ? (extension.local_version || null) : null;
   const latestVersion = extension.version || null;
@@ -87,7 +88,11 @@ function deriveExtensionUiState(extension) {
   let statusKey;
   let primaryAction = null;
 
-  if (installationState === INSTALLATION_STATE.NOT_INSTALLED) {
+  if (incompatible) {
+    const rubyAbi = extension.runtime_ruby_abi || '?';
+    statusLabel = `Unsupported Ruby ${rubyAbi}`;
+    statusKey = 'incompatible';
+  } else if (installationState === INSTALLATION_STATE.NOT_INSTALLED) {
     statusLabel = 'Not installed';
     statusKey = 'not-installed';
     primaryAction = PRIMARY_ACTION.INSTALL;
@@ -108,6 +113,7 @@ function deriveExtensionUiState(extension) {
   }
 
   if (
+    !incompatible &&
     managed &&
     installationState === INSTALLATION_STATE.INSTALLED &&
     runtimeState === RUNTIME_STATE.NOT_LOADED
@@ -125,7 +131,8 @@ function deriveExtensionUiState(extension) {
       ? 'Update available'
       : 'Latest';
 
-  const statePrimaryLabel = installationState === INSTALLATION_STATE.INSTALLED &&
+  const statePrimaryLabel = !incompatible &&
+    installationState === INSTALLATION_STATE.INSTALLED &&
     runtimeState === RUNTIME_STATE.NOT_LOADED
     ? 'Not loaded'
     : statusLabel;
@@ -147,8 +154,8 @@ function deriveExtensionUiState(extension) {
     statePrimaryLabel,
     primaryAction,
     managementActions,
-    primaryActionDisabled: extension.distribution === 'disabled',
-    canToggleStartup: installed && managed
+    primaryActionDisabled: incompatible || extension.distribution === 'disabled',
+    canToggleStartup: !incompatible && installed && managed
   };
 }
 
